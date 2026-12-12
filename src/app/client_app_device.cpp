@@ -32,8 +32,8 @@ void ClientApp::recover_device() {
     const std::string zone_name = pre_game_loaded_ ? std::string() : loaded_zone_name_;
     log::info("GPU recovery: tearing down the renderer{}", zone_name.empty() ? "" : " (zone " + zone_name + ")");
 
-    // 1. Everything holding the lost device's objects, before the context. WorldObjects first: unload_zone would give
-    // it a new renderer on the lost device.
+    // 1. Everything holding the lost device's objects, before the context. An ordinary zone unload keeps
+    // the object renderer and its pipelines, so drop them here too.
     const bool all_art = ui_textures_ ? ui_textures_->all_art() : true;
     const render::VkContext::Vsync saved_vsync = vk_.vsync();
     world_objects_.reset();

@@ -93,17 +93,15 @@ std::optional<assets::Mesh> mds_mesh(std::span<const std::byte> data, const std:
 } // namespace
 
 WorldObjects::WorldObjects(render::VkContext& vk, const GameDir& game, const std::filesystem::path& shader_dir)
-    : vk_(vk), game_(game), shader_dir_(shader_dir), renderer_(std::make_unique<render::ObjectRenderer>(vk, shader_dir)) {}
+    : game_(game), renderer_(std::make_unique<render::ObjectRenderer>(vk, shader_dir)) {}
 
 WorldObjects::~WorldObjects() = default;
 
 void WorldObjects::set_zone(const assets::Zone* zone, std::shared_ptr<const assets::CharacterLibrary> items) {
     zone_ = zone;
     items_ = std::move(items);
-    // The renderer's models read this zone's textures: start a new one.
-    vk_.wait_idle();
-    renderer_.reset();
-    renderer_ = std::make_unique<render::ObjectRenderer>(vk_, shader_dir_);
+    // Models read the old zone's archives. The object and shadow pipelines stay valid across zones.
+    renderer_->clear_models();
     models_.clear();
     zone_assets_.clear();
     zone_assets_loaded_ = false;

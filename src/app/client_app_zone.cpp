@@ -216,7 +216,6 @@ void ClientApp::load_zone(const std::string& short_name, bool gpu_reload) {
                             "This zone's scenery cannot be loaded (" + short_name + "); spawns are still shown.");
         unload_zone(gpu_reload);
     }
-    world_objects_->set_zone(zone_ ? &*zone_ : nullptr, nullptr);
     try {
         auto library = characters_.library_for_zone(game_, short_name);
         ui_host_.char_library = nullptr; // the old renderer's library goes with it
@@ -224,10 +223,11 @@ void ClientApp::load_zone(const std::string& short_name, bool gpu_reload) {
         ui_host_.char_library = &actor_renderer_->library();
         actor_library_ = library;
         apply_hero_forge_filter(); // the Options window's setting, over the library's eqclient.ini filter
-        world_objects_->set_zone(zone_ ? &*zone_ : nullptr, library); // item models for dropped items
     } catch (const std::exception& e) {
         log::warn("character models unavailable in {}: {}", short_name, e.what());
     }
+    // Doors still work without a character library. With one, dropped items can use its models too.
+    world_objects_->set_zone(zone_ ? &*zone_ : nullptr, actor_library_);
     if (const auto& z = conn_->zone_info()) {
         game::ZoneFogInput fog;
         fog.fog_enabled = z->zone_type != 0; // SetFog(ztype != 0, ...)
