@@ -1,5 +1,8 @@
 #version 450
 #extension GL_EXT_nonuniform_qualifier : require
+#extension GL_GOOGLE_include_directive : require
+
+#include "texture_indexing.glsl"
 
 // Characters into a shadow cascade (render/actor_renderer.cpp draw_shadow, with actor_shadow.vert): alpha-tested parts
 // (hair, cloaks) cast the shape of their texture.

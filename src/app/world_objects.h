@@ -85,6 +85,7 @@ public:
     // objects then cast into the cascades (draw_shadow) and the lights' cubes (renderer(), for
     // render::plan_point_shadows and draw_point_shadows). draw records the scene pass; without a prepare this frame
     // it prepares first.
+    bool has_instances() const { return !instances_.empty(); }
     void prepare(const render::FrameInfo& frame);
     void draw_shadow(const render::FrameInfo& frame, std::uint32_t cascade);
     render::ObjectRenderer* renderer() { return renderer_.get(); }

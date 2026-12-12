@@ -61,7 +61,8 @@ void ClientApp::load_pre_game_scene() {
     if (zone_renderer_) {
         try {
             if (auto sky = assets::load_sky(game_, 1))
-                sky_renderer_ = std::make_unique<render::SkyRenderer>(vk_, *sky, shader_dir_, &game_, zone_->name);
+                sky_renderer_ = std::make_unique<render::SkyRenderer>(vk_, *sky, shader_dir_, &game_, zone_->name,
+                                                                      &sky_cache_);
         } catch (const std::exception& e) {
             log::warn("character select: no sky: {}", e.what());
         }

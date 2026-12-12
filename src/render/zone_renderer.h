@@ -284,6 +284,7 @@ public:
     void set_relief(bool on) { relief_ = on; }
 
 private:
+    explicit ZoneRenderer(VkContext& vk) : vk_(vk) {}
     enum class Pass : std::uint8_t { Opaque, Blended, Additive };
     // A surface on a water or lava region's top (classic zones, by the regions under and over each triangle), or
     // an EQG water effect: the modern lighting draws them as liquids.
@@ -363,7 +364,6 @@ private:
 
     VkContext& vk_;
     std::uint64_t id_ = 0;
-    std::uint64_t shared_listener_ = 0;
     ZoneRenderStats stats_;
     VertexLighting lighting_ = VertexLighting::Classic;
     bool hide_flames_ = false;

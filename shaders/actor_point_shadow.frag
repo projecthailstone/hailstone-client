@@ -1,5 +1,8 @@
 #version 450
 #extension GL_EXT_nonuniform_qualifier : require
+#extension GL_GOOGLE_include_directive : require
+
+#include "texture_indexing.glsl"
 
 // Characters into a light's shadow cube (actor_point_shadow.vert): their distance from the light over its radius;
 // alpha-tested parts (hair, cloaks) cast the shape of their texture.
