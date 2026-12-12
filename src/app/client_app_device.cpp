@@ -17,16 +17,20 @@ namespace hailstone::app::client_internal {
 
 void ClientApp::recover_device() {
     const std::string reason = vk_.device_lost_reason();
-    const DeviceLossAction action = device_loss_.on_loss(Clock::now());
+    const bool restart = vk_.restart_requested();
+    disable_gpu_sharing_ |= vk_.sharing_disabled();
+    if (restart && renderer_restarts_.on_loss(Clock::now()) == DeviceLossAction::GiveUp)
+        throw std::runtime_error("Repeated renderer restarts (" + reason + ")");
+    const auto action = restart ? DeviceLossAction::Recover : device_loss_.on_loss(Clock::now());
     if (action == DeviceLossAction::GiveUp)
         throw render::DeviceLost("the GPU device was lost three times within " +
                                  std::to_string(DeviceLossPolicy::kWindow.count()) + " seconds (last: " + reason + ")");
     if (action == DeviceLossAction::RecoverSafe && !safe_graphics_) {
         // The second loss soon after: the costliest GPU work goes for this session (not saved), as the renderers are
-        // made again below. MSAA stays as the client started (apply_scene_options).
+        // made again below. apply_scene_options caps shadow maps and MSAA too.
         safe_graphics_ = true;
         upscaler_at_start_ = render::Upscaler::Fsr1;
-        log::warn("GPU device lost again within {} s: frame generation and the temporal upscalers are off until the "
+        log::warn("GPU device lost again within {} s: conservative shadows, 1x MSAA and no frame generation or temporal upscaling until the "
                   "client starts again", DeviceLossPolicy::kWindow.count());
     }
     const std::string zone_name = pre_game_loaded_ ? std::string() : loaded_zone_name_;
@@ -39,6 +43,7 @@ void ClientApp::recover_device() {
     world_objects_.reset();
     unload_zone(true); // the zone's renderers, the actor renderer, the previews; character select's scene too
     actor_kept_.reset();
+    sky_cache_.reset();
     ui_host_.textures = nullptr;
     ui_host_.char_library = nullptr;
     retired_ui_textures_.reset();
@@ -55,8 +60,6 @@ void ClientApp::recover_device() {
     precipitation_loaded_ = false;
     fire_renderer_.reset();
     target_ring_renderer_.reset();
-    iso_hover_renderer_.reset();
-    iso_marker_renderer_.reset();
     plate_layer_.reset();
     web_textures_.reset();
     spawn_renderer_.reset();
@@ -96,7 +99,7 @@ void ClientApp::recover_device() {
         try {
             // No upscaler provider: its create is called once per load (sdk/hailstone_upscaler.h); display.upscaler
             // External falls back to the client's own (VkContext::set_scene_options).
-            new (&vk_) render::VkContext(window_, opts_.validation, nullptr);
+            new (&vk_) render::VkContext(window_, opts_.validation, nullptr, disable_gpu_sharing_);
             made = true;
         } catch (const std::exception& e) {
             new (&vk_) render::VkContext(window_, render::VkContext::Unusable{});
@@ -118,6 +121,7 @@ void ClientApp::recover_device() {
     if (lua_ui_) lua_ui_->invalidate_paint(); // the kept Lua windows drew with the old device's textures
     spawn_renderer_ = std::make_unique<render::SpawnRenderer>(vk_, shader_dir_);
     world_objects_ = std::make_unique<WorldObjects>(vk_, game_, shader_dir_);
+    make_target_ring_renderer();
     spell_ui_ = std::make_unique<SpellUi>(vk_, game_);
     item_ui_ = std::make_unique<ItemUi>(vk_, game_);
     ui_textures_ = std::make_unique<ui::UiTextures>(vk_, game_);

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Fixed texture indexing in object, character, weather and shadow shaders, and a graphics error when resizing 3D previews.
+- Changing zones reuses cloud resources and batches more object uploads. Point-light shadows and small previews use less GPU memory.
+- Window resizing keeps presentation resources alive until the display is done with them. A failed upscaler uses the current scene for that frame.
+- After two GPU resets in quick succession, Hailstone also reduces antialiasing and shadows for the session. Saved settings stay unchanged.
+- Ordinary screenshots can finish saving in the background.
 - Changing zones now reuses the graphics pipelines for objects and their shadows.
 - If the graphics driver cannot map memory for the interface, Hailstone skips the affected draw and retries on the next frame.
 - When a GPU resets, the log now includes fault details from drivers that provide them.

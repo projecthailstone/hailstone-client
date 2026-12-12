@@ -450,8 +450,8 @@ void PerfUi::draw(const PerfInputs& in) {
         presented[i] = presented_[(head_ + kFrames - count_ + i) % kFrames];
         generated[i] = generated_[(head_ + kFrames - count_ + i) % kFrames];
     }
-    const std::optional<render::FrameGenStats> fg =
-        in.gpu ? std::optional<render::FrameGenStats>(in.gpu->frame_gen_stats()) : std::nullopt;
+    const auto generation = in.gpu ? in.gpu->frame_gen_stats() : render::FrameGenStats{};
+    const auto* fg = in.gpu ? &generation : nullptr;
     const FrameRates rates = frame_rates(ms, presented, generated);
 
     if (!ms.empty()) {
@@ -733,7 +733,8 @@ void PerfUi::draw(const PerfInputs& in) {
                 const render::VkContext::HeapUse& b = heaps[h];
                 if (b.usage == 0 && b.allocated == 0) continue;
                 char label[48];
-                std::snprintf(label, sizeof label, "Heap %zu (%s)", h, b.device_local ? "VRAM" : "system");
+                std::snprintf(label, sizeof label, "Heap %zu (%s%s)", h, b.device_local ? "VRAM" : "system",
+                              in.gpu->caps().memory_budget ? "" : ", estimated");
                 row(label, "%s of %s budget; %s in %u allocations", bytes_text(static_cast<double>(b.usage)).c_str(),
                     bytes_text(static_cast<double>(b.budget)).c_str(),
                     bytes_text(static_cast<double>(b.allocated)).c_str(), b.allocations);

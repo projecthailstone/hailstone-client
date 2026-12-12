@@ -35,6 +35,8 @@ public:
               const std::unordered_set<std::uint32_t>* skip = nullptr);
 
 private:
+    explicit SpawnRenderer(VkContext& vk) : vk_(vk) {}
+
     struct Instance {
         glm::mat4 model;
         glm::vec4 color;
