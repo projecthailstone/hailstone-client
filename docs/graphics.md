@@ -186,6 +186,19 @@ Below 100 % `begin_overlay` runs AMD FidelityFX FSR 1 (`third_party/fsr1`, MIT; 
 The UI is drawn after, at window size. Textures keep their LOD bias (none yet). With `display.upscaler = taa` the
 temporal upscaler replaces FSR 1 (Temporal upscaling, below).
 
+### Object pipelines across zones
+
+Doors, ground objects and missiles use the same three scene pipelines and two shadow pipelines across zones.
+Between zones, `WorldObjects` waits for outstanding GPU work, releases the old models and textures, and clears
+prepared draws and motion history. Each frame's texture array keeps the white fallback at slot zero and fills
+the other slots from the new zone. A new Vulkan device gets a new renderer and all five pipelines.
+
+### UI upload failures
+
+If a Vulkan map or flush fails during an ImGui upload, the backend releases the mappings it acquired and skips
+the draw. An unfinished font texture stays pending and a failed HUD capture is invalidated so it can be repainted
+on the next frame. A mapping error alone does not trigger device recovery.
+
 ### Device loss
 
 A lost GPU device (a Windows TDR, a Linux GPU recovery, a driver crash or update) does not end the game. The frame
@@ -194,7 +207,8 @@ that finds it is skipped; at the top of the next frame everything holding the de
 again and the zone is loaded again behind the loading screen. The connection, the game and the UI's windows carry
 on. A second loss within 30 seconds turns frame generation and the temporal and external upscalers off for the
 session; a third ends the client with the error box. `/debug_gpulost` simulates a loss. Details, and what new GPU code
-must do to take part: [Device loss recovery](research/device-loss.md).
+must do to take part: [Device loss recovery](research/device-loss.md). On devices supporting `VK_EXT_device_fault`,
+look for `GPU fault at frame` in the client log after a real device loss.
 
 ### Worker threads
 
