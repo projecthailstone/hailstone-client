@@ -3,6 +3,7 @@
 ## Unreleased
 - Changing zones now reuses the graphics pipelines for objects and their shadows.
 - If the graphics driver cannot map memory for the interface, Hailstone skips the affected draw and retries on the next frame.
+- When a GPU resets, the log now includes fault details from drivers that provide them.
 - Fixed: the Nameplate Manager's **Show plates through walls** setting now shows custom nameplates through walls and closed doors.
 
 ## 0.7.6-beta (2026-12-11)

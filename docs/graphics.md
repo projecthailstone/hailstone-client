@@ -207,7 +207,8 @@ that finds it is skipped; at the top of the next frame everything holding the de
 again and the zone is loaded again behind the loading screen. The connection, the game and the UI's windows carry
 on. A second loss within 30 seconds turns frame generation and the temporal and external upscalers off for the
 session; a third ends the client with the error box. `/debug_gpulost` simulates a loss. Details, and what new GPU code
-must do to take part: [Device loss recovery](research/device-loss.md).
+must do to take part: [Device loss recovery](research/device-loss.md). On devices supporting `VK_EXT_device_fault`,
+look for `GPU fault at frame` in the client log after a real device loss.
 
 ### Worker threads
 

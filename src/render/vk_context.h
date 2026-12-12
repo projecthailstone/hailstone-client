@@ -851,11 +851,12 @@ private:
     std::optional<FrameInfo> begin_frame_commands_impl();
     FrameOutcome end_frame_impl(const FrameInfo& frame);
     // Sets device_lost_ (once; logged) and lets go of everything waiting on the GPU.
-    void note_device_lost(std::string_view where);
+    void note_device_lost(std::string_view where, bool simulated = false);
     // vkWaitForFences in slices of a second, logging once while the GPU does not answer: a hang that no GPU reset
     // ends (TDR switched off) shows in the log. Only success or an error ends it (vk_check), never the time.
     void wait_fence(VkFence fence, const char* what);
     bool device_lost_ = false;
+    PFN_vkGetDeviceFaultInfoEXT fault_query_ = nullptr;
     bool simulate_lost_pending_ = false; // simulate_device_lost, taken at the next begin_frame_commands
     std::string device_lost_reason_;
     bool screenshots_supported_ = false; // the swapchain was made with TRANSFER_SRC
