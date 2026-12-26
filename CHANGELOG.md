@@ -28,6 +28,7 @@
 - Outdoors, the sky with its distant mountains takes up to a third less time on the graphics card.
 - The log and `/debug_perfdump` tell whether vertical sync is on and whether a frame waits for the graphics chip or for the display.
 - The Network Bar now warns when the zone server stops replying. After ten seconds it replaces stale ping and loss readings with the time since the last reply, then shows the time left before the connection times out.
+- Riding away now cancels camping. You can still camp from the saddle once your mount stops.
 - Ambient occlusion (modern lighting) now darkens mostly the ambient light: less in sunlight and lamp light, and far less through haze, water and glow (except with OpenGL under MSAA). It takes slightly more GPU time.
 - Ambient occlusion: corners are softer and no longer turn nearly black, the edges of the screen and depth edges are steadier, and it fades out in the distance. Contact shadows (Indirect Light) follow the sun or moon itself, so they no longer come and go as you turn.
 - With ambient occlusion on in Vulkan and Metal, characters have a soft shade on the ground under them.
