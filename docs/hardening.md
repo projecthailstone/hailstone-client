@@ -26,7 +26,15 @@ ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build-asan --output-on-failure
 `HAILSTONE_SANITIZE` adds `-fsanitize=address,undefined -fno-sanitize-recover=undefined` to every target (GCC or
 Clang), so a finding aborts the test with a stack trace. UBSan's `vptr` check is off (`-fno-sanitize=vptr`): it makes
 every caller name a class's typeinfo, and the renderers' classes have theirs only in the renderer module, which the
-client loads at run time and does not link. The findings below came from the fuzz tests; the rest of the
+client loads at run time and does not link. Debug information is cut to `-g1`, which keeps the function names and line
+numbers of a report but not local variables in a debugger. With all of it `hailstone_tests` is over 4 GiB, and the test
+that measures its own executable fails.
+
+A C library linked into both `hailstone_runtime` and the engine or the tests is built with hidden symbols
+(`C_VISIBILITY_PRESET hidden`, as bzip2 and Monocypher are). If both copies export a global, AddressSanitizer stops
+every test at start with an `odr-violation`.
+
+The findings below came from the fuzz tests; the rest of the
 suite ran clean.
 
 The lookup collector's per-thread pointer is `constinit thread_local` (null in every new thread, no dynamic

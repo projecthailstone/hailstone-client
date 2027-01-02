@@ -373,7 +373,10 @@ add_library(hailstone_monocypher STATIC ${monocypher_SOURCE_DIR}/src/monocypher.
             ${monocypher_SOURCE_DIR}/src/optional/monocypher-ed25519.c)
 target_include_directories(hailstone_monocypher SYSTEM PUBLIC ${monocypher_SOURCE_DIR}/src
                            ${monocypher_SOURCE_DIR}/src/optional)
-set_target_properties(hailstone_monocypher PROPERTIES LINKER_LANGUAGE C POSITION_INDEPENDENT_CODE ON)
+# Hidden: hailstone_runtime and the programs that link hailstone_engine each have a copy. Exported from both, a global
+# would be one symbol defined twice, which AddressSanitizer stops on (odr-violation).
+set_target_properties(hailstone_monocypher PROPERTIES LINKER_LANGUAGE C POSITION_INDEPENDENT_CODE ON
+  C_VISIBILITY_PRESET hidden)
 if(NOT MSVC)
   target_compile_options(hailstone_monocypher PRIVATE -w)
 endif()
