@@ -417,7 +417,7 @@ close it while assigned to Main menu. Back + Start opens the keyboard only while
 Each tile opens the gamepad window, or the C++ window in cursor mode where
 there is none:
 
-- Inventory, Find Items (the Advanced Inventory), Spells, Buffs, Abilities, AA, Skills, Map, Group, Targets, Pet,
+- Inventory, Find Items (the Advanced Inventory), Augment Planner, Spells, Buffs, Abilities, AA, Skills, Map, Group, Targets, Pet,
   Potion Belt, Raid, Guild, Friends, Recent Teammates, Who, Bazaar, Quests, Mail, Chat, Options;
 - All Windows: every window of the EQ menu;
 - More (`system.lua`), the game's other windows: help, a bug report, the storyline, the NPC journal, adventures,
@@ -457,6 +457,12 @@ Find Items tile, the inventory's Advanced button): everything worn, carried, ban
   and Keep all shown. LB and RB page through the confirmation's list of affected items followed by skipped rows.
   While a job runs, its progress and Stop.
 - `/finditem <text>` opens it searching for that, its filters cleared.
+
+**Augment Manager** (`/augments`) opens from the main menu's **Augment Planner** tile.
+Press A on an empty socket in Item Details to find compatible augments. In Advanced Inventory,
+**Augments** carries the current item search into **All augments**. LB and RB switch between the finder,
+the full list and the optimizer. A selects a socket or inspects an augment. X pins a finder result to a
+worn socket. Use A to keep the current contents of a socket in the plan or check off a move.
 
 **Spell gems and the spell book**: A on a spell takes it (sitting or mounted), then A on a gem memorizes it there.
 X on a gem forgets its spell; X on a spell picks it up to move in the book (the stock right click,
@@ -537,8 +543,10 @@ up, X puts it away.
 
 **The chat log** (chat.lua): the chat windows' lines, with a quick-chat list and an on-screen keyboard.
 
-- LB / RB step through every tab of every chat window (the tabs show above the log, new lines marked); the tab picked
-  becomes the active chat window, as a click on it does.
+- LB / RB step through every tab of every chat window. The chosen tab becomes active. Tabs above the log use each
+  window's tab label size. Unread messages flash a dot in the tab's highlight colour when highlighting is on.
+- The log and HUD ticker use the displayed tab's font face and size. The pack scales chat fonts for viewing at a
+  distance. Style 3 keeps the usual 21 px log and 19 px ticker at 1080p, with tab labels at 18 px for setting 13.
 - On the log, the D-pad scrolls three lines and LT / RT a page; the Page Up / Down keys page it too.
 - A on the log lists the links on screen, newest first: an item or achievement opens its display, a group opens or
   closes, and a player's name offers Send a tell (their tell window with Use Tell Windows on), Target and Invite to
@@ -571,7 +579,12 @@ chat window's menu, which the pad cannot open. LB / RB change the page; left / r
   tags), its position, moving it to another window, detaching it, a new tab beside it, clearing and closing it.
 - Filters: a category row, then each kind of message with where it goes now; A sends it to the tab, or back to the
   main tab.
-- Windows: each window's name, tab label size, a new tab and closing it; a new window. Combine into (left / right
+- **Windows** lets you set the message font size and face, timestamps and new-message highlighting across all
+  current tabs in one window. **Mixed** means the tabs differ. Changing a row leaves the other settings alone.
+  Use **Tab** to override a single tab. The font size shows the base pixel size, bold weight when used, and
+  the style number for `/chatfontsize`. Styles 8 through 10 reset to style 3 at login outside Main Chat.
+  **Tab label size** changes the strip above the log separately.
+- The same page lets you rename or close windows and add a tab or window. Combine into (left / right
   picks the window, A moves every tab there: Modern's Combine into window...) and Combine every window into this one
   (asked first: the chat menu's Combine Chat Windows). The Tab page's Detach splits a tab back out. The layout is the
   client's chat manager's, shared with Modern.

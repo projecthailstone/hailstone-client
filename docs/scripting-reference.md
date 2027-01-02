@@ -432,7 +432,8 @@ An item in a slot. Its plain value is the item's name.
 |---|---|---|
 | `ID`, `Name`, `Icon` | | |
 | `Lore` | bool | |
-| `NoDrop`, `NoRent` | bool | |
+| `NoDrop` | bool | it cannot be traded, as in MQ: No Trade, attuned, ornamented, real estate, or holding something (in a bag, or an augment) that cannot be |
+| `NoRent` | bool | |
 | `Stack` | int | how many are in the stack |
 | `Stackable` | bool | |
 | `StackSize` | int | the largest stack |
@@ -446,7 +447,7 @@ An item in a slot. Its plain value is the item's name.
 | `Item[n]` | `item` | the item in bag slot n (1-based); only for a bag in a top-level slot |
 | `ItemSlot` | int | the [slot](#inventory-slots) it is in |
 | `ItemSlot2` | int | its place in the bag (0-based); -1 when it is not in a bag |
-| `NoTrade` | bool | |
+| `NoTrade` | bool | the same as `NoDrop` |
 | `Tradeskills` | bool | |
 | `Clicky`, `Proc`, `Worn`, `Focus`, `Scroll`, `Focus2` | `itemspell` | its click, proc, worn, focus, scroll and sixth (bard) effect blocks; `Mount`, `Illusion`, `Familiar` and `Blessing` are the click block, as in MQ's RoF2 build |
 | `CastTime` | `timestamp` | its click effect's cast time (milliseconds); NULL without a click effect |
@@ -475,6 +476,8 @@ An item in a slot. Its plain value is the item's name.
 | `ContentSize` | int | a bag's places |
 | `SellPrice` | int | what the open merchant pays for it; NULL with none open |
 | `BuyPrice`, `MerchQuantity` | int | the open merchant's price and count for its own stock; NULL otherwise |
+
+`Lore` is the item's Lore flag, as MQ's `IsLore`: TRUE for an item that is Lore by its id and for one in a Lore group. Its lore text does not matter.
 
 `Delay`, `Light`, `BaneDMG`, `DMGBonus`, `Summoned`, `Artifact`, `Combinable`, `LoreText` and `Level` are NULL, as in MQ's RoF2 build (it lists them but answers none).
 
@@ -1656,6 +1659,12 @@ send a request. `OpenTask` changes the journal selection and visibility, not tas
 | ItemStats | () → {{key, label}} (array pairs) | Stats the window filters and sorts by | — |
 | BulkItems | (mode, {place…} [, dry [, details]]) → count, err\|nil [, asked\|plan] | Bulk "sell", "destroy", "tribute" or "withdraw" (bank to your packs, never equipped). Keep excludes items except for withdrawal. With dry and details both true, the third result lists eligible places in job order. A destroy asks the client's confirmation first (count, nil, true) unless Fast Item Destroy is on, in a window of the client's own that no script can answer | actions |
 | TakeItemSearch | () → text\|nil | /finditem's search, once | — |
+| AugmentRevision | () → revision, request | Owned augment snapshot and window request counters | — |
+| AugmentItems | () → snapshot | Owned [sockets and augments](ui-api.md#augment-finder-and-optimizer) and the selected socket or search | — |
+| AugmentMatches | (revision, socket [, filter, sort, query]) → matches, counts | Ranked fits, or all locations for socket zero | — |
+| AugmentPlan | (revision, goal, bank, removals, pins) → plan | Poll a read-only plan for worn gear, no result while pending | — |
+| InspectAugment | (revision, index) → ok | Show the augment's item display | actions |
+| OpenAugments | ([query]) → ok | Open All augments | commands |
 
 #### Abilities (lua_ui_abilities.cpp)
 

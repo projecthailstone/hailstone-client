@@ -46,6 +46,7 @@
 #include "game/client_options.h"
 #include "plugin/policy.h"
 #include "game/mechanics/controls.h"
+#include "game/mounts.h"
 #include "app/login_launch.h"
 #include "core/ui_revision.h"
 #include "game/appearance.h"
@@ -291,6 +292,7 @@ TEST_CASE("box: a window showing a box takes the keys that touch only itself, an
         CHECK(ok(c));
     CHECK(app::box_view_command(game::kChatKeyFirst));
     CHECK(app::box_view_command(app::kInventoryManagerCommand));
+    CHECK(app::box_view_command(app::kAugmentManagerCommand));
     // The box's (step 4 sends them): moving, targeting, attacking, a hot button, sitting, the spell book (it sits).
     for (const C c : {C::TARGETME, C::CLEAR_TARGET, C::AUTOPRIM, C::HOT1_1, C::SIT_STAND, C::CAMP, C::SPELLBOOK,
                       C::CONSIDER, C::USE})
@@ -593,6 +595,121 @@ TEST_CASE("box: the display moves the body: the box takes its motion, reports it
     rig.step();
     CHECK_FALSE(rig.box.body().display_drives());
     CHECK_FALSE(rig.box.own_state().box_moves); // (no /nav, /stick or /follow on)
+}
+
+TEST_CASE("box: the attached display's frame rate is the box's windows'; none once it lets go") {
+    BoxRig rig("Gennro");
+    rig.box.set_stream_sink([](std::vector<std::byte>) {});
+    rig.box.start();
+    REQUIRE(rig.until_status(BoxWindowState::InWorld));
+    const auto rate = net::box::encode_display_rate({}, {90.0f, 11.0f});
+    // Not attached: not taken.
+    rig.box.stream_request(rate);
+    CHECK(rig.box.ui_host().real_fps == 0.0f);
+    const auto attach = [&] {
+        rig.box.stream_request(net::box::encode_watch({}, net::box::Watch::Attached));
+        REQUIRE(rig.box.attached());
+        rig.box.stream_request(rate);
+        CHECK(rig.box.ui_host().real_fps == doctest::Approx(90.0f));
+        CHECK(rig.box.ui_host().real_frame_ms == doctest::Approx(11.0f));
+    };
+    attach();
+    rig.box.stream_request(net::box::encode_watch({}, net::box::Watch::Copy));
+    CHECK(rig.box.ui_host().real_fps == 0.0f);
+    CHECK(rig.box.ui_host().real_frame_ms == 0.0f);
+    attach();
+    rig.box.display_changed();
+    CHECK(rig.box.ui_host().real_fps == 0.0f);
+    CHECK(rig.box.ui_host().real_frame_ms == 0.0f);
+}
+
+TEST_CASE("box: a mount is ridden without actors, whoever moves the body, and /dismount gets off") {
+    constexpr std::uint32_t kMount = 103, kSummonSpell = 1130, kSummonSlot = 2;
+    constexpr std::uint8_t kLevel = 60;
+    constexpr std::uint16_t kVahShir = 130, kHorse = 216;
+    for (const bool display_moves : {false, true}) {
+        CAPTURE(display_moves);
+        MockConfig config = MockConfig::standard();
+        config.characters.front().race = kVahShir;
+        config.characters.front().class_ = 15; // Beastlord
+        config.characters.front().level = kLevel;
+        const std::string rider = config.characters.front().name;
+        config.zones.at(2).spawns.push_back(
+            make_spawn(game::mount_name_for(rider), kMount, 1, kHorse, -285.0f, -148.0f, 3.5f));
+        BoxRig rig(rider, std::move(config));
+        // The buff tick needs the player's BaseData row, and the buff's spell its summon mount effect (SPA 113).
+        std::filesystem::create_directories(rig.dir.path() / "Resources");
+        std::ofstream(rig.dir.path() / "Resources" / "BaseData.txt") << "60^15^500^800^300^3^5^0.75^14^1.25\n";
+        std::ofstream(rig.dir.path() / "spells_us.txt")
+            << mq_test::spell_line(
+                   {{0, std::to_string(kSummonSpell)}, {1, "Fixture Mount"}, {86, "113"}, {16, "1"}, {17, "10"}})
+            << "\n";
+        rig.game.rescan();
+        rig.box.set_stream_sink([](std::vector<std::byte>) {});
+        rig.box.start();
+        REQUIRE(rig.until([&] { return rig.box.status().state == BoxWindowState::InWorld && rig.box.body().ready(); }));
+        auto& conn = *rig.box.connection();
+        REQUIRE(rig.until([&] { return conn.world().spawns.contains(kMount); }));
+        REQUIRE(conn.spell_table().get(kSummonSpell));
+        rig.box.stream_request(net::box::encode_watch({}, net::box::Watch::Attached));
+        rig.step();
+        REQUIRE(rig.box.attached());
+        std::uint64_t sequence = 0;
+        net::box::Motion m;
+        const auto pass = [&] {
+            if (display_moves) {
+                net::box::Header h;
+                h.sequence = ++sequence;
+                h.zone_generation = conn.xtargets().zone;
+                m.body_resets = rig.box.own_state().body_resets;
+                rig.box.stream_request(net::box::encode_motion(h, m));
+            }
+            rig.step();
+        };
+        const auto passes_until = [&](const std::function<bool()>& done) {
+            return pump([&] { pass(); }, [&] { return done() || rig.box.done(); }, 10s) && done();
+        };
+        const glm::vec3 at = conn.player_position();
+        m.x = at.x;
+        m.y = at.y;
+        m.z = at.z;
+        pass();
+        REQUIRE(rig.box.body().display_drives() == display_moves);
+        CHECK(conn.mount_id() == 0);
+
+        net::BuffPacket buff;
+        buff.entity_id = conn.world().player_id;
+        buff.slot = kSummonSlot;
+        buff.buff.effect_type = 2;
+        buff.buff.spell_id = kSummonSpell;
+        buff.buff.level = kLevel;
+        buff.buff.duration = 10;
+        rig.server.zone.send_reliable(net::encode(buff));
+        REQUIRE(passes_until([&] { return conn.spell_state().buffs[kSummonSlot].spell == kSummonSpell; }));
+        conn.passage_of_time_for_test(conn.spell_state().last_buff_tick_ms + 6001);
+        CHECK(conn.mount_id() == kMount);
+        CHECK(conn.controlled_id() == kMount);
+        CHECK_FALSE(conn.world().spawns.at(kMount).actor_made);
+        // The body is the mount's: its height, and its motion is the mount's own.
+        REQUIRE(passes_until([&] { return rig.box.body().step().riding_id == kMount; }));
+        CHECK(rig.box.body().display_drives() == display_moves);
+        CHECK(rig.box.body().step().floor_offset ==
+              doctest::Approx(conn.world().spawns.at(kMount).heights.avatar_height));
+        if (display_moves) {
+            m.x = at.x + 5.0f;
+            pass();
+            CHECK(conn.player_position().x == doctest::Approx(at.x + 5.0f));
+            CHECK(conn.world().spawns.at(kMount).position.x == doctest::Approx(at.x + 5.0f));
+        }
+
+        conn.send_command("/dismount");
+        CHECK(conn.mount_id() == 0);
+        CHECK(conn.controlled_id() == 0);
+        CHECK(conn.world().spawns.at(kMount).rider_id == 0);
+        CHECK(passes_until([&] { return rig.box.body().step().riding_id == 0; }));
+        CHECK(rig.box.body().step().floor_offset ==
+              doctest::Approx(conn.world().player()->heights.avatar_height));
+    }
 }
 
 TEST_CASE("box: /face while the display moves the body turns it, and the display takes the new heading") {
@@ -4074,6 +4191,36 @@ TEST_CASE("box: a copy built after a zone change equals the box's world") {
     CHECK(display.builds == 1);
     CHECK(display.zone_changes == 0);
     CHECK(display.copy->world().zone_long_name != first);
+}
+
+TEST_CASE("box: a stun that is over does not hold a copy built later, and one that runs does") {
+    BoxRig rig("Gennro", MockConfig::standard());
+    CopyRig display(rig.game, "Gennro", false);
+    rig.box.set_stream_sink([&](std::vector<std::byte> b) { display.receive(b); });
+    auto pass = [&] {
+        rig.step();
+        for (auto& m : std::exchange(display.to_box, {})) rig.box.stream_request(m);
+    };
+    auto until = [&](const std::function<bool()>& done) {
+        return pump([&] { pass(); }, [&] { return done() || rig.box.done(); }, 10s) && done();
+    };
+    rig.box.start();
+    REQUIRE(until([&] { return rig.box.body().ready(); }));
+    rig.server.zone.send_reliable(net::encode(net::Stun{600'000, false}));
+    REQUIRE(until([&] { return rig.box.connection()->stunned(); }));
+    SUBCASE("over before the display asks") {
+        rig.box.connection()->passage_of_time_for_test(net::GameConnection::now_ms() + 600'000);
+        REQUIRE_FALSE(rig.box.connection()->stunned());
+        display.want();
+        REQUIRE(until([&] { return display.receiver.valid() && display.differences(*rig.box.connection()).empty(); }));
+        CHECK_FALSE(display.copy->stunned());
+    }
+    SUBCASE("still running") {
+        display.want();
+        REQUIRE(until([&] { return display.receiver.valid() && display.differences(*rig.box.connection()).empty(); }));
+        CHECK(display.copy->stunned());
+        CHECK(display.copy->stun_left_ms(net::GameConnection::now_ms()) <= 600'000);
+    }
 }
 
 TEST_CASE("box: a catch-up gives a fresh copy the box's timers and its target's and pet's buffs") {

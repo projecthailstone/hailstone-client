@@ -108,8 +108,21 @@ Use the arrow beside **Filters** to switch between **Drag & drop**, **Routing gr
 The grid lets you pick a tab for each row. In Batch assign, check filters or choose a quick pick, select a
 destination and review the moves before confirming. A batch is one edit and one Undo.
 
-Select a window name to manage its name, tab-label size, position lock and tabs. Select a tab name to see
-all its filters. Choose **Tab settings** there for formatting, appearance and placement. **Visibility** controls which messages you see
+Choose **Windows** or click a window name on the filter board. The selector lists each window by name and
+slot. Set the **font face**, **font size**, timestamps, scrollbar and unread highlight or color for all tabs
+currently in that window. **Mixed** means the tabs differ. Changing one setting leaves the others alone.
+For example, changing the font size keeps each tab's face and timestamps. Font sizes include the style number
+used by `/chatfontsize` and mark bold styles. As in RoF2, styles 8 through 10 reset to style 3 on tabs other
+than Main Chat at login.
+
+**Tab label size** changes the strip separately. Each window also has controls for its name, position lock,
+collapse, scale, opacity and idle fading. **Reset size** clears the saved dimensions and scale.
+**Reset position** returns the window to its default location.
+
+Under **Individual tabs**, choose **Appearance** to override a single tab and preview the text, or open its
+filters, formatting or tab settings. Editing a background tab leaves it unread. A moved tab keeps its settings.
+On the filter board, select a tab name to see all its filters. Choose **Tab settings** there for formatting,
+appearance and placement. **Visibility** controls which messages you see
 and shares the settings in **Options → Chat & Social → Chat Filters**. **Text filters** edits the `/filter name`
 list shared by all characters. **Chat-wide settings** includes **Use Tell Windows**, **Chat bubbles** and hit
 reports. Set melee or spell reports in bulk, or expand **Individual hit modes…** to set each report type.
@@ -2079,7 +2092,9 @@ when they arrive. The player can type a name while waiting. Create requires 4 to
     and doubling to a minute; a refused password is not.
   - **The launch** (`hs.BoxLaunch`, `hs.BoxLaunchDo`; app/box_launcher.h): each window's state (waiting, logging in,
     entering the world, in the world, at the login screen, closed, crashed), Focus, Close, Skip and Start again, with
-    Stop (start no more) and Close all. It shows on the Playing tab and in BoxLaunchWnd (the EQ menu's Box Set row),
+    Stop (start no more) and Close all. Characters that run from the server's other sets are listed after the set's:
+    they can be attached to, camped and closed one by one, and Close all leaves them. Another set played from the login
+    screen meanwhile joins the launch (`BoxLauncher::join`); characters that run already are left alone. It shows on the Playing tab and in BoxLaunchWnd (the EQ menu's Box Set row),
     which opens by itself in the world while windows still wait. Started windows open without taking the focus.
     BoxLaunchWnd has two tabs (two pages, LB / RB, on the Gamepad interface): **Logged in characters**, the launch,
     first while there is one, and **Start characters**, the sets below; Start moves to the first.

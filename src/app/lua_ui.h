@@ -64,6 +64,7 @@ namespace hailstone::plugin { class UiBridge; class WebAccess; }
 namespace hailstone::app {
 
 class ActionsUi;
+struct AugmentView;
 class Gamepad;
 
 // What the hs.* functions read and drive; the client fills it in every frame.
@@ -75,7 +76,7 @@ struct UiHost {
     std::function<std::vector<ui::UiPack>()> interface_list;
     std::function<ui::InterfaceStatus()> interface_status;
     net::GameConnection* conn = nullptr;   // the world / zone connection, null before login
-    float real_fps = 0.0f, real_frame_ms = 0.0f; // successful real presents; zero before measured
+    float real_fps = 0.0f, real_frame_ms = 0.0f; // successful real presents (a box's: its display's); zero before measured
     // Wall-clock seconds for display timers; empty uses the system clock.
     std::function<std::int64_t()> unix_time;
     bool in_game = false;                  // a character is in the world
@@ -326,6 +327,7 @@ struct UiHost {
     std::int32_t air = -1, max_air = 0; // the air supply (PlayerMovement; -1 not yet counted) and its maximum
     // A search for the Advanced Inventory (/finditem <text>), until its window takes it (hs.TakeItemSearch).
     std::optional<std::string> item_search;
+    std::shared_ptr<AugmentView> augment_view;
     // BodyTintWnd's local draft. Edits are bound to the character and the item worn when a slot was painted.
     struct ArmorDyeDraft {
         struct Edit {

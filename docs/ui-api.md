@@ -128,6 +128,11 @@ The Chat Window Manager has a separate settings model that reads any open tab wi
 `textAvailable`, `textEnabled`, and `textFilters`. Window and tab records carry a `slot` and `serial`. Window tabs
 are listed in display order and refer to the logical slots in `tabs`. A caller can reuse `into` across reads.
 
+Each `fontSizes` entry has a style `id` (0 through 10), base pixel `size` and `bold` flag. A window's `size`
+is its tab label size. Its `font`, `face`, `time`, `scrollbar`, `highlight` and `color` fields give the common
+value across its tabs, or nil for each setting that differs. A window reports the effective highlight color
+(default `0xff0000`). Individual tabs still report nil for the default color.
+
 `ManagerFilters(tabSlot, tabSerial, categoryId, query[, receives, available])` returns the two filter lists for
 that logical tab. Category `-1` or a nonempty query searches all categories. Each row carries its `id`, `name`,
 `category`, catalog `order`, owning `window`, `tab` and `destination` name. The optional tables let the caller
@@ -138,6 +143,12 @@ chat settings used by the context menus. The serial guards against a tab or wind
 reused. Move and combine take a destination slot and serial as their last two arguments. Global actions use slot
 and serial zero. Creation and detaching return the resulting tab's slot and serial after success. Manager mutations
 need `commands`.
+
+Use the window slot and serial with `window-font` (style ID), `window-face` (name or an empty string for
+the UI default), `window-time` (`off`, `12h-seconds`, `24h-minutes` or `24h-seconds`), `window-scrollbar`
+or `window-highlight` (boolean), or `window-color` (`0xRRGGBB` or nil for default). Each action edits only
+that property on the window's current tabs and returns false for a stale window or invalid value. The tab
+actions without the `window-` prefix still target a single logical tab. Neither operation selects a tab.
 
 `ManagerAction("move-filters", 0, 0, moves)` takes a dense array of
 `{id, fromTab, fromSerial, toTab, toSerial, name}` rows. Use the current filter name for a joined channel.
@@ -1402,6 +1413,38 @@ The `expanded` table maps achievement IDs to booleans. For example,
 An expanded objective also has a boolean `done` from the server's satisfaction flag. The count alone never sets
 that flag. Repeated IDs share their expanded row within one result. Changing the view sends no request and
 leaves the selected achievement alone.
+
+## Augment finder and optimizer
+
+UI API 1.39 adds these `hs.UI.inventory` methods. Lists and item references are one-based. An index of
+zero denotes an empty socket or no source. Stat arrays are in AC, HP, mana order.
+
+- `AugmentRevision()` returns a snapshot revision and a separate request counter (both zero outside
+  play). Refresh on either change. Discard pins and plans on a revision change.
+- `AugmentItems()` returns `{session, revision, target, query?, bankLive, bankSeen, wornCount, sockets, augments}`
+  in play. The session changes on logout or character change. Never carry a checklist across sessions.
+  The bank flags indicate a live view and the existence of a saved copy respectively.
+  `target` is the requested socket or zero. `query` requests a name search. The first `wornCount` sockets
+  belong to stat-bearing equipment (through Power Source). Sockets have `host, location, icon, number, type, current, worn, stale`.
+  Augments have `id, name, icon, quantity, location, host, source, distiller, stats, bank, stale`. The distiller
+  is its required item ID for removal or zero. `source` identifies the socket of an installed augment.
+- `AugmentMatches(revision, socket [, filter, sort, query])` returns matching rows
+  `{augment, change, distillers}` and counts for all, loose and socketed matches. Filter 1, 2 or 3
+  selects one of those groups. Sort 1, 2 or 3 picks the stat, descending. Both default to 1. A zero
+  socket searches by name across all locations with no proposed stat change. Each location has one
+  row. The counts include all units in a stack.
+- `AugmentPlan(revision, goal, bank, removals, pins)` starts or polls a background plan. Goal 1, 2 or 3
+  selects a stat. The boolean `bank` includes both banks. Removals 1, 2 or 3 permit any removal, only
+  distiller-free removals or none. Map worn socket indices to desired augment indices or zero for empty.
+  Pins and proposals may use a loose stack's index up to its `quantity` times.
+  Poll the same arguments while pending, requesting a redraw. A changed request supersedes it. The
+  result has `valid, approximate, before, after, proposed, remove, withdrawals, distillers, steps`.
+  `proposed` follows worn socket order. `remove` lists augment indices. Steps have `label, location, icon`.
+  A conflicting plan has `valid=false`. No inventory actions are performed.
+- `OpenAugments([query])` (commands) opens the full list. `InspectAugment(revision, index)` (actions)
+  opens an item display. Both return success, false if unavailable and nil if denied. Stale revisions
+  cannot inspect a replacement. Snapshot, match and plan reads return no result when unavailable,
+  pending or out of date.
 
 ## Previewing a bulk action
 
