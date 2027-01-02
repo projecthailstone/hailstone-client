@@ -465,6 +465,47 @@ void ClientApp::show_box(const net::box::Epoch& epoch) {
     screen_ = Screen::Loading;
 }
 
+void ClientApp::keep_box_camera() {
+    if (box_camera_of_.empty()) return; // (not entered yet: the window's camera is still the last box's)
+    BoxCamera c;
+    c.selection = selection_to_keep(camera_selection_, unconscious_camera_, max_camera_distance_);
+    c.pitch = pitch_;
+    c.orbit_pitch = wheel_follow_pitch_offset_;
+    c.orbit = chase_heading_;
+    c.look = box_look_yaw_;
+    c.cameras = cameras_;
+    c.iso = iso_camera_;
+    box_cameras_.keep(std::exchange(box_camera_of_, {}), c);
+    box_camera_due_ = true;
+}
+
+void ClientApp::restore_box_camera() {
+    if (!showing_box()) return;
+    box_camera_of_ = box_shown_world_ + "/" + box_shown_character_;
+    if (!std::exchange(box_camera_due_, false)) return; // (the same box in another zone: as in any window)
+    const auto kept = box_cameras_.enter(box_camera_of_);
+    if (!kept) return;
+    unconscious_camera_.reset(); // (the last box's: this one's own status picks the overhead view again)
+    set_camera_type(kept->selection.type);
+    const int type = camera_type_; // (a shoulder may be off in this character's settings)
+    camera_selection_ = kept->selection;
+    camera_type_ = type;
+    camera_distance_ = std::min(camera_distance_, max_camera_distance_);
+    drawn_camera_distance_ = camera_distance_;
+    pitch_ = kept->pitch;
+    wheel_follow_pitch_offset_ = kept->orbit_pitch;
+    chase_heading_ = kept->orbit;
+    box_look_yaw_ = kept->look;
+    // A right-button look in the last box holds the camera behind the player until the next look: not in this one.
+    if (!mouse_look_.active) mouse_look_.by_right = false;
+    cameras_ = kept->cameras;
+    // A box not shown before zooms its isometric camera as its character's settings say (load_iso_settings).
+    const float iso_distance = box_cameras_.knows(box_camera_of_) ? kept->iso.distance : iso_camera_.distance;
+    iso_camera_ = kept->iso;
+    iso_camera_.distance = iso_distance;
+    iso_camera_.placed = false; // (this box's place at once, not eased to from the last one's)
+}
+
 void ClientApp::hide_box() {
     if (!showing_box()) return;
     end_box_drive(false); // (the detach gives the box its body back)
@@ -474,6 +515,7 @@ void ClientApp::hide_box() {
         // As back_to_login lets go of a connection, but nothing of the box's character is written: its files are the
         // box's (the chat history; the hot buttons are read only while a box is shown). The zone stays loaded: the
         // next box shown is most likely in it (reuse_zone_for_box).
+        keep_box_camera(); // (before the character's settings go: they set the camera's limits)
         if (ui_api_) ui_api_->save_layout(); // (nothing of the box's: its character's UI.ini is read only here)
         game_view_.chat.lines.clear();
         box_local_chat_.clear();
@@ -537,6 +579,7 @@ void ClientApp::update_box_shown() {
     if (!shown) return;
     if (box_shown_taken_) {
         // A resync built the copy again: another connection, entered again (its zone kept, when it is the same).
+        keep_box_camera();
         let_go_of_box_connection();
         player_ready_ = false;
     }
@@ -546,12 +589,16 @@ void ClientApp::update_box_shown() {
         box_handed_ms_ = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - box_show_at_).count();
     box_shown_taken_ = true;
     if (actions_ui_) actions_ui_->set_read_only(true); // (the character's hot buttons are its box's to write)
-    // Every file of the character's is the box's (its hailstone.ini, UI.ini, hot buttons, chat.ini, its UI pack's and
-    // ImGui's settings ...): this window reads them and writes none, whatever writes, while it shows the box. Its
-    // copies wrote over the box's saves (a window closed in the box was open again at its next login).
-    if (!box_server_id_.empty() && !box_shown_world_.empty() && !box_shown_character_.empty())
-        core::file_writer().set_read_only_folder(
-            character_files(box_server_id_, box_shown_world_, box_shown_character_).dir);
+    // The character's files are the box's (UI.ini, hot buttons, chat.ini, its UI pack's and ImGui's settings ...): this
+    // window reads them and writes none, whatever writes, while it shows the box. Its copies wrote over the box's saves
+    // (a window closed in the box was open again at its next login). But its hailstone.ini is this window's: the
+    // sound, graphics, camera and mouse options, which the box has no use for and never writes (BoxBody reads the
+    // shared one). Refused too, an option changed here was lost at the next switch. Config::save writes only the keys
+    // changed here over what the file holds by then, so another window's are kept.
+    if (!box_server_id_.empty() && !box_shown_world_.empty() && !box_shown_character_.empty()) {
+        const CharacterFiles files = character_files(box_server_id_, box_shown_world_, box_shown_character_);
+        core::file_writer().set_read_only_folder(files.dir, files.settings());
+    }
     // The character's folder is found as for a login: the set's server's profile, the box's world.
     files_profile_ = box_server_id_;
     char_view_.server_name = box_shown_world_;

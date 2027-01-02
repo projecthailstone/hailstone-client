@@ -1096,7 +1096,8 @@ attached one, the display either stays in the zone on the frozen copy or shows a
 
 - The once-per-login list ("Catch-up log") comes from the client's world handlers and the previous work; a capture
   of a login should confirm that nothing else on the zone session is sent only once.
-- Timers in a catch-up: the discipline, linked reuse, item recast and tribute timers are made from live state (2c);
+- Timers in a catch-up: the discipline, linked reuse, item recast and tribute timers are made from live state (2c),
+  and a stun (kept in the log, every stun since the zone-in began again at each attach and held the character still);
   the spell gems' and the combat abilities' reuse timers are not checked yet.
 - Nothing is tested live in either design: a box set of boxes and a display against a server, attach and control,
   zoning, a long soak.
@@ -1574,14 +1575,19 @@ Measurements are made in the step whose decision they inform, not before any cod
      - The chat windows take the box's lines (`BoxCopies::take_chat`), the copy's own let go of.
      - `follow_box_player`: the body is the box's (its spawn's position and heading), never stepped. The camera and
        mouse look are the window's: it turns with the box, and the mouse turns it further round (`place_camera`,
-       split out of `update_player`, draws the body at the box's heading). The keys that touch only the window act
+       split out of `update_player`, draws the body at the box's heading). Each box has a camera of its own there
+       (`app/box_camera.h`: which camera, zoom, turn and tilt), kept in memory while another is shown; a box shown
+       for the first time keeps the one on screen. The keys that touch only the window act
        (`app/box_view_input.h` `box_view_command`: its windows, the chat input, the cameras, hot bar pages, a
        screenshot; not the spell book, which sits the player); any other press, the pad's and scripts' too, is
        refused. A key that acts bumps the UI revision, as `update_player` does, so a cached HUD draws the window
        it toggled (found live: the inventory came up late, or a second press hid it unseen).
      - Typed lines refused ("This character is played by its box.", once a second at most).
      - Nothing of the character written: the log stays the window's, no autorun scripts, hot buttons and socials read
-       only (`ActionsUi::set_read_only`). The window's layout is its own and saved.
+       only (`ActionsUi::set_read_only`). The window's layout is its own and saved. One file is the window's to save:
+       the character's `hailstone.ini` (`FileWriter::set_read_only_folder`'s exception), with the sound, graphics,
+       camera and mouse options changed while the box is shown. The box reads the shared `hailstone.ini` and never
+       writes the character's.
      - Leaving (Hide, another box, the box gone, a camp or a return to the login screen, the window closed): the
        connection let go of before the copy goes back, with every callback the window gave it cleared (the worker
        would otherwise run them on its thread) and what the window keeps per spawn of it; the login screen.
