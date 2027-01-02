@@ -812,7 +812,8 @@ Open **Inventory → Augment Planner** in the main menu or type `/augments`. On 
 **Augment Planner** tile beside **Find Items**. Right-click an empty socket on an owned item in
 the item display to open **Socket finder** there. A socket in the manager can also be selected to compare
 replacements. The finder checks the socket type, item restrictions, existing augments and character use
-rules with the client's insert checks. It simulates freeing both sockets. Moving a stone between worn
+rules with the client's insert checks. For worn gear it also leaves out an augment above your level, or for
+another race or deity: the insert is allowed, but the whole item then gives no stats. It simulates freeing both sockets. Moving a stone between worn
 items can leave the worn total unchanged even when it adds a large bonus to its new host.
 
 **All augments** finds loose and installed copies by name, including items in bags, the bank and shared

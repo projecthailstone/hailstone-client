@@ -5,6 +5,7 @@
 
 #include "core/log.h"
 #include "game/augments.h"
+#include "game/mechanics/character.h"
 #include "net/augment_packets.h"
 #include "connection/game_connection.h"
 #include "net/opcodes.h"
@@ -81,6 +82,11 @@ game::AugmentContext GameConnection::augment_context() const {
     // CharacterZoneClient_CanUseItemPrestige: the free-to-play restriction does not apply on this server.
     c.can_use_prestige = [](const Item&) { return true; };
     c.can_use = [this](const Item& i) { return can_use_item_class(i); };
+    c.counts_worn = [this](const Item& i) {
+        bool counts = true;
+        with_character([&](game::mechanics::Character& ch) { counts = ch.can_use_item(i); });
+        return counts;
+    };
     // Game feature 0x15 (the appearance slot feature): EQEmu accounts have every membership feature.
     c.appearance_feature = true;
     return c;

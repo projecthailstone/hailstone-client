@@ -76,7 +76,7 @@ public:
 private:
     struct Entry {
         net::Item item;
-        bool usable, prestige;
+        bool usable, prestige, counts_worn;
     };
     std::vector<Entry> hosts_, gems_;
     std::vector<int> host_of_;

@@ -200,6 +200,27 @@ TEST_CASE("Augment planner: finder reuses socket, worn-slot, appearance, prestig
     CHECK(appearance.optimize({}).proposed[1] == -1);
 }
 
+TEST_CASE("Augment planner: an augment that would switch off worn gear is never offered for it") {
+    game::Inventory inv;
+    REQUIRE(inv.put(net::ItemSlot::possessions(net::kSlotHead), gear("Helm")));
+    REQUIRE(inv.put(net::ItemSlot::possessions(23), gear("Spare helm")));
+    auto high = stone(1, 50);
+    high.req_level = 70;
+    REQUIRE(inv.put(net::ItemSlot::possessions(24), high));
+    REQUIRE(inv.put(net::ItemSlot::possessions(25), stone(2, 10)));
+    game::AugmentContext context;
+    context.counts_worn = [](const net::Item& item) { return item.req_level <= 60; };
+    const game::AugmentPlanner view(inv, nullptr, context);
+    REQUIRE(view.sockets.size() == 2);
+    const auto worn = view.matches(0);
+    REQUIRE(worn.size() == 1);
+    CHECK(view.augments[worn[0].augment].id == 2);
+    CHECK(view.matches(1).size() == 2); // gear in a bag gives nothing either way
+    const auto best = view.optimize({});
+    REQUIRE(best.valid);
+    CHECK(best.after[0] == 10);
+}
+
 TEST_CASE("Augment planner: moving from worn gear counts both removals and recomputes scaled stats") {
     game::Inventory inv;
     auto helm = gear("Helm"), coat = gear("Coat");

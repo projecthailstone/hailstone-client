@@ -88,6 +88,7 @@ struct AugmentView {
     std::string character;
     std::uint64_t inventory = 0, bank = 0;
     std::uint32_t classes = 0;
+    int level = 0; // (an augment's required level: AugmentContext::counts_worn)
     lua_Integer session = 0, revision = 0, request = 0;
     int target = 0;
     std::optional<std::string> query;
@@ -108,9 +109,10 @@ struct AugmentView {
 
     void refresh(const net::GameConnection& c) {
         const auto mask = c.player_class_mask();
+        const int now_level = static_cast<int>(c.player_status().level);
         const bool changed_player = owner != &c || character != c.character_name();
         if (changed_player || inventory != c.inventory().revision() ||
-            bank != c.bank_view_revision() || classes != mask) {
+            bank != c.bank_view_revision() || classes != mask || level != now_level) {
             if (changed_player) ++session;
             invalidate();
             owner = &c;
@@ -118,6 +120,7 @@ struct AugmentView {
             inventory = c.inventory().revision();
             bank = c.bank_view_revision();
             classes = mask;
+            level = now_level;
         }
         if (!data)
             data = std::make_shared<game::AugmentPlanner>(c.inventory(), c.bank_live() ? nullptr : &c.bank_seen(),

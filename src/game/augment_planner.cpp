@@ -38,7 +38,8 @@ AugmentPlanner::AugmentPlanner(const Inventory& inv, const BankSnapshot* last_se
     // inventory pointer may survive this constructor: the assignment can run on a different thread.
     auto capture = [&](const Item& item, ItemSlot at) {
         Entry e{item, !context.can_use || context.can_use(item),
-                !context.can_use_prestige || context.can_use_prestige(item)};
+                !context.can_use_prestige || context.can_use_prestige(item),
+                !context.counts_worn || context.counts_worn(item)};
         e.item.slot = at;
         return e;
     };
@@ -127,6 +128,9 @@ AugmentPlanner::AugmentPlanner(const Inventory& inv, const BankSnapshot* last_se
 bool AugmentPlanner::fits(const Item& host, int socket, int augment) const {
     const auto& candidate = gems_[augment];
     const int n = sockets[socket].index;
+    // The server and the insert checks allow it, but worn gear holding an augment above the player's level, or of
+    // another race or deity, gives none of its stats.
+    if (sockets[socket].worn && !candidate.counts_worn) return false;
     if (can_gem_fit_in_slot(host, &candidate.item, static_cast<unsigned>(n), true, true, worn_classes_)) return false;
     AugmentContext check;
     check.appearance_feature = appearance_;

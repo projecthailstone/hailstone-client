@@ -195,6 +195,9 @@ struct AugmentContext {
     // CharacterZoneClient_CanUseItemPrestige(item, 0, 0) and CharacterZoneClient::CanUseItem(item, 0, 0) (the class).
     std::function<bool(const net::Item&)> can_use_prestige;
     std::function<bool(const net::Item&)> can_use;
+    // The augment planner's alone: whether a worn item holding this one still counts (Character::can_use_item: level,
+    // race, deity). The insert checks do not ask it, but ProcessAllStats drops the whole item when it fails.
+    std::function<bool(const net::Item&)> counts_worn;
     bool appearance_feature = true; // game feature 0x15 (the PC sub-object's vtable slot 0)
     std::uint32_t worn_classes = 0; // check_augment_combined_restrictions' (a server extension's; 0 stock)
 };
