@@ -794,7 +794,14 @@ void SpellParticles::play(net::GameConnection& conn, const Held& cue, const rend
     // An extension's effects for this stage (game/effect_hooks.h): on the struck spawn at impact, else the caster.
     if (start_extra(conn, cue.spell, effect, cue.stage, caster ? caster->id : 0, target ? target->id : 0)) return;
     if (effect == 0 || effect >= effects_.size()) return;
-    glm::vec3 point = caster ? caster->position : target ? target->position : glm::vec3(0.0f);
+    // The location 0 slots' point. The cast stage is given none (DoSpellEffect's calls @0x522dd2 and @0x59dcc0), and a
+    // landing only for some summoning spells: an effect's left-over slots must not show on the caster.
+    std::optional<glm::vec3> point;
+    if (cue.stage == 2 && target) {
+        const game::Spawn& struck = conn.world().spawns.at(target->id); // stage_actor found it
+        point = game::impact_stage_point(sp->effect[0], sp->range, target->position,
+                                         struck.display_valid ? struck.display_heading : struck.heading);
+    }
     std::int32_t longest = 0;
     const bool own_pet = game::is_own_pet(conn.world(), cast_by);
     for (auto r : game::spawn_stage_emitters(effects_[static_cast<std::size_t>(sp->spell_anim)], cue.stage, cue.spell,
