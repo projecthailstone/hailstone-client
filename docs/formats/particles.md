@@ -65,7 +65,7 @@ Location:
 
 | Value | Where |
 |---|---|
-| 0 | the given point |
+| 0 | the given point; without one the slot is skipped (@0x51aacc) |
 | 1 | the caster |
 | 2 | the live spell missile actor (its spell-point array starts empty; no eye or mouth point is invented) |
 | 3 | the target |
@@ -106,6 +106,17 @@ scale (actor vtable +0x218: its model's `Resources\moddat.ini` `PESFactor`, 1 wi
   - then at least +0x144, at most 100,000.
 - **Return value:** how long the particles show, in ms. D when L < 0; trunc(E x rate) / rate + delay + L when it
   ticks; else L + delay. 0 past 600 s or with no ring. The stage length is the longest.
+
+The given point, for a location 0 slot:
+
+- A spell's cast stage has none (DoSpellEffect's calls @0x522dd2 and @0x59dcc0).
+- A spell's landing has one by the spell's first effect (`game::impact_stage_point`, EQPlayer::TriggerSpellEffect
+  @0x593d10): 33, 106 and 108 (a summoned pet or familiar) the spell's range in front of the struck spawn, 71 (a
+  summoned undead pet) the struck spawn's place. Any other landing has none.
+- OP_SpellEffect's stages and a nimbus give the caster's place, and a missile's hit the missile's.
+
+43 of RoF2's effects have such slots in their cast or impact stage. Effect 223 (Cantata of Nife) lands with emitter 1318
+"Blank Emitter Definition", a blue globe 7 units tall, which the original never shows for that song.
 
 The impact stage's caster is the OP_Action's source and its target the struck spawn. With a source of 0 or one not in
 the zone there is no caster and nothing plays. Checked: EQPlayer::TriggerSpellEffect @0x593eb0, DoSpellEffect

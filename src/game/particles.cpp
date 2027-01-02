@@ -6,6 +6,7 @@
 
 #include "core/worker_pool.h"
 #include "game/light_list.h"
+#include "game/mechanics/physics.h"
 #include "core/sine_table.h"
 
 namespace hailstone::game {
@@ -42,9 +43,21 @@ SpellFxSource spell_fx_source(std::uint32_t caster, std::uint32_t struck, std::u
     return npc.value_or(false) ? SpellFxSource::Npcs : SpellFxSource::Players;
 }
 
+std::optional<glm::vec3> impact_stage_point(std::int32_t first_effect, float range, const glm::vec3& struck,
+                                            float heading) {
+    switch (first_effect) {
+    case 33:
+    case 106:
+    case 108:
+        return struck + range * glm::vec3(mechanics::heading_cos(heading), mechanics::heading_sin(heading), 0.0f);
+    case 71: return struck;
+    default: return std::nullopt;
+    }
+}
+
 std::vector<SpellEmitterRequest> spawn_stage_emitters(const assets::SpellEffect& effect, int stage,
                                                       std::uint32_t spell_id, const StageActor* caster,
-                                                      const StageActor* target, const glm::vec3& point,
+                                                      const StageActor* target, const std::optional<glm::vec3>& point,
                                                       std::int32_t duration_ms, const SpellParticleSettings& settings,
                                                       bool full, const StageActor* missile) {
     std::vector<SpellEmitterRequest> out;
@@ -66,7 +79,8 @@ std::vector<SpellEmitterRequest> spawn_stage_emitters(const assets::SpellEffect&
         default: break;
         }
         if ((slot.location == 1 || slot.location == 3) && !at) continue;
-        r.position = at ? at->position : point;
+        if (slot.location == 0 && !point) continue;
+        r.position = at ? at->position : point.value_or(glm::vec3(0.0f));
         if (at && slot.attach != 0) {
             // 1 -> point 0; 2..7 -> points 1..6, else point 0; 8 -> no point; 9 / 10 -> points 7 / 8 or the slot
             // is skipped; 11 -> point 9; 12 -> no point, at the chest's x and y (z: GetPlayerFloorHeight 0.1 above

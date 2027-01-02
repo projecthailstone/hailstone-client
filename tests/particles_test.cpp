@@ -246,7 +246,7 @@ TEST_CASE("SpellEffect_SpawnStageEmitters: slots, levels, locations and settings
     target.points = 0x3ff; // all ten spell points
     auto s = game::spell_particle_settings(0.5f, 2.0f); // opacity clamped to 1
     CHECK(s.opacity == 1.0f);
-    auto out = game::spawn_stage_emitters(fx, 0, 1234, &caster, &target, {0, 0, 0}, 3000, s);
+    auto out = game::spawn_stage_emitters(fx, 0, 1234, &caster, &target, std::nullopt, 3000, s);
     REQUIRE(out.size() == 2);
     CHECK(out[0].emitter == 10);
     CHECK(out[0].key == game::EmitterKey::spell(7, 1234));
@@ -259,20 +259,56 @@ TEST_CASE("SpellEffect_SpawnStageEmitters: slots, levels, locations and settings
     CHECK(out[1].actor == 9u);
     CHECK(out[1].bone_point == 3);
     // The flag forces density and opacity to 1.0.
-    auto full = game::spawn_stage_emitters(fx, 0, 1234, &caster, &target, {0, 0, 0}, 0, s, true);
+    auto full = game::spawn_stage_emitters(fx, 0, 1234, &caster, &target, std::nullopt, 0, s, true);
     CHECK(full[0].density == 1.0f);
-    const auto high = game::spawn_stage_emitters(fx, 0, 66770, &caster, &target, {0, 0, 0}, 3000, s);
+    const auto high = game::spawn_stage_emitters(fx, 0, 66770, &caster, &target, std::nullopt, 3000, s);
     REQUIRE(high.size() == 2);
     CHECK(high[0].key == game::EmitterKey::spell(7, 66770));
     CHECK(high[0].key != out[0].key);
     CHECK(game::EmitterKey::spell(0, 66770) != game::EmitterKey(66770));
 }
 
+TEST_CASE("SpellEffect_SpawnStageEmitters: a location 0 slot needs a given point") {
+    assets::SpellEffect fx;
+    fx.stages[2].slots[0] = {10, 0, 0, 2}; // at the given point
+    fx.stages[2].slots[1] = {11, 0, 3, 8}; // at the target
+    game::StageActor caster{7, {1, 2, 3}, 10, 6.0f}, target{9, {4, 5, 6}, 1, 5.0f};
+    // None given: the slot is skipped, not put on the caster, the target or the zone's origin.
+    auto out = game::spawn_stage_emitters(fx, 2, 1, &caster, &target, std::nullopt, 0, {});
+    REQUIRE(out.size() == 1);
+    CHECK(out[0].emitter == 11);
+    out = game::spawn_stage_emitters(fx, 2, 1, &caster, &target, glm::vec3(7, 8, 9), 0, {});
+    REQUIRE(out.size() == 2);
+    CHECK(out[0].emitter == 10);
+    CHECK(out[0].position == glm::vec3(7, 8, 9));
+    CHECK(out[0].actor == 0u); // on no actor, whatever its attach id
+}
+
+TEST_CASE("EQPlayer::TriggerSpellEffect: the point a landing gives its location 0 slots") {
+    const glm::vec3 struck{10, 20, 30};
+    for (std::int32_t pet : {33, 106, 108}) {
+        CAPTURE(pet);
+        // The spell's range in front of the struck spawn: heading 0 is +x, 128 (a quarter turn) +y.
+        auto ahead = game::impact_stage_point(pet, 5.0f, struck, 0.0f);
+        REQUIRE(ahead);
+        CHECK(glm::length(*ahead - glm::vec3(15, 20, 30)) < 0.01f);
+        ahead = game::impact_stage_point(pet, 5.0f, struck, 128.0f);
+        REQUIRE(ahead);
+        CHECK(glm::length(*ahead - glm::vec3(10, 25, 30)) < 0.01f);
+        CHECK(game::impact_stage_point(pet, 0.0f, struck, 77.0f) == struck);
+    }
+    CHECK(game::impact_stage_point(71, 5.0f, struck, 0.0f) == struck);
+    for (std::int32_t other : {0, 32, 34, 70, 72, 105, 107, 109, 254}) {
+        CAPTURE(other);
+        CHECK_FALSE(game::impact_stage_point(other, 5.0f, struck, 0.0f).has_value());
+    }
+}
+
 TEST_CASE("Spell emitter keys: the spell group holds the caster, and born particles get different ranks") {
     assets::SpellEffect fx;
     fx.stages[0].slots[0] = {10, 0, 1, 0};
     game::StageActor caster{5, {0, 0, 0}, 10, 6.0f}, target{9, {0, 0, 0}, 1, 5.0f};
-    auto out = game::spawn_stage_emitters(fx, 0, 55, &caster, &target, {0, 0, 0}, 3000, game::SpellParticleSettings{});
+    auto out = game::spawn_stage_emitters(fx, 0, 55, &caster, &target, std::nullopt, 3000, game::SpellParticleSettings{});
     REQUIRE(out.size() == 1);
     REQUIRE(out[0].key.spell_group().has_value());
     CHECK((*out[0].key.spell_group() >> 32) == 5u);
@@ -962,7 +998,7 @@ TEST_CASE("SpellEffect_SpawnStageEmitters: an actor whose model is not known yet
         fx.stages[2].slots[0] = {10, 0, 1, attach};
         game::StageActor caster{7, {1, 2, 3}, 10, 6.0f};
         caster.model_known = false;
-        return game::spawn_stage_emitters(fx, 2, 468, &caster, &caster, {1, 2, 3}, 0, {});
+        return game::spawn_stage_emitters(fx, 2, 468, &caster, &caster, glm::vec3(1, 2, 3), 0, {});
     };
     auto chest = run(2);
     REQUIRE(chest.size() == 1);

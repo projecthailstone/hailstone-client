@@ -112,6 +112,60 @@ TEST_CASE("Direct spawn spell visuals accept one record or a complete batch for 
     CHECK(rig.conn.take_sound_cues().empty());
 }
 
+TEST_CASE("Spell stages: a location 0 slot shows only where the original gives the stage a point") {
+    test::Rig rig;
+    REQUIRE(rig.to_zone());
+    rig.server.add_spawn(test::make_spawn("FixtureMember", 333, 1, 1, 50, 60, 7));
+    REQUIRE(rig.until([&] { return rig.conn.world().spawns.contains(333); }));
+    auto& world = rig.conn.world_for_test();
+    auto& me = world.spawns.at(world.player_id);
+    me.position = {10, 20, 30};
+    me.display_valid = false;
+    auto& member = world.spawns.at(333);
+    member.position = {100, 120, 7};
+    member.display_valid = false;
+    auto table = std::make_shared<game::SpellTable>();
+    // 600: a song (no point). 601: a summoned pet (SPA 33).
+    REQUIRE(table->parse(spell_line(600, 0, 0, false, 0) + "\n" + spell_line(601, 0, 0, false, 33)) == 2);
+    rig.conn.set_spell_table_for_test(table);
+    // As Cantata of Nife's effect: a slot on the struck spawn beside a left-over one at the given point. The cast
+    // stage has one of each too.
+    assets::SpellEffect effect;
+    effect.stages[0].slots[0] = {1, 0, 1, 8};
+    effect.stages[0].slots[1] = {2, 0, 0, 2};
+    effect.stages[2].slots[0] = {1, 0, 3, 8};
+    effect.stages[2].slots[1] = {2, 0, 0, 2};
+    auto play = [&](std::uint32_t spell, int stage, std::initializer_list<std::uint32_t> struck) {
+        app::SpellParticles particles({assets::EmitterDefinition{}, dot(), dot()}, {assets::SpellEffect{}, effect});
+        std::vector<net::SpellEffectCue> cues;
+        for (std::uint32_t id : struck) {
+            net::SpellEffectCue cue;
+            cue.stage = stage;
+            cue.caster = cue.source = world.player_id;
+            cue.target = id;
+            cue.spell = spell;
+            cue.duration_ms = 1000;
+            cues.push_back(cue);
+        }
+        particles.update(rig.conn, cues, {}, nullptr, 0.01f);
+        std::array<std::vector<glm::vec3>, 3> at; // by definition
+        for (const auto& e : particles.simulation().emitters()) at.at(e.definition).push_back(e.origin);
+        return at;
+    };
+    auto song = play(600, 2, {world.player_id, 333});
+    CHECK(song[1].size() == 2); // one on each spawn it landed on
+    CHECK(song[2].empty());     // and none piled on the caster
+    auto cast = play(600, 0, {333});
+    CHECK(cast[1].size() == 1);
+    CHECK(cast[2].empty());
+    // The summoning spell's shows, where it landed.
+    auto pet = play(601, 2, {333});
+    CHECK(pet[1].size() == 1);
+    REQUIRE(pet[2].size() == 1);
+    CHECK(near(pet[2][0], glm::vec3(100, 120, 7)));
+    CHECK(play(601, 0, {333})[2].empty());
+}
+
 namespace extension_effect {
 
 // A fake extension effect: two quads at its place, a streak beside them, for half a second.

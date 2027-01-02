@@ -138,11 +138,17 @@ struct StageActor {
     bool may_have_point(int n) const { return model_known ? has_point(n) : n >= 0 && n < 10; }
 };
 
+// The point a landing spell gives its impact stage's location 0 slots (EQPlayer::TriggerSpellEffect @0x593d10), by the
+// spell's first effect: a summoned pet or familiar (SPA 33, 106, 108) the spell's range in front of the struck spawn,
+// a summoned undead pet (71) the struck spawn's own place, any other spell none.
+std::optional<glm::vec3> impact_stage_point(std::int32_t first_effect, float range, const glm::vec3& struck,
+                                            float heading);
+
 // SpellEffect_SpawnStageEmitters' slot loop for stage 0 (cast), 1
-// (projectile) or 2 (impact).
+// (projectile) or 2 (impact). Without a `point` the location 0 slots are skipped (0x51aacc).
 std::vector<SpellEmitterRequest> spawn_stage_emitters(const assets::SpellEffect& effect, int stage,
                                                       std::uint32_t spell_id, const StageActor* caster,
-                                                      const StageActor* target, const glm::vec3& point,
+                                                      const StageActor* target, const std::optional<glm::vec3>& point,
                                                       std::int32_t duration_ms, const SpellParticleSettings& settings,
                                                       bool full = false, const StageActor* missile = nullptr);
 
