@@ -906,13 +906,20 @@ TEST_CASE("The game's spells_us.txt" * doctest::skip(test::game_dir() == nullptr
     }
     REQUIRE(row.size() > 105);
     CHECK(heal->name == row[1]);
-    CHECK(heal->cast_on_you == row[6]);
-    CHECK(std::to_string(heal->cast_time) == row[13]);
-    CHECK(std::to_string(heal->mana) == row[19]);
-    CHECK(std::to_string(heal->base[0]) == row[20]);
-    CHECK(std::to_string(heal->max[0]) == row[44]);
-    CHECK(std::to_string(heal->target_type) == row[98]);
-    CHECK(std::to_string(heal->level_needed(2)) == row[105]); // cleric
+    if (row.size() < 200) {
+        // A live install's layout (166 columns, its effects in one field): the loader reads it as RoF2's.
+        CHECK(std::to_string(heal->cast_time) == row[8]);
+        CHECK(std::to_string(heal->mana) == row[14]);
+        CHECK(heal->level_needed(2) == 1); // cleric
+    } else {
+        CHECK(heal->cast_on_you == row[6]);
+        CHECK(std::to_string(heal->cast_time) == row[13]);
+        CHECK(std::to_string(heal->mana) == row[19]);
+        CHECK(std::to_string(heal->base[0]) == row[20]);
+        CHECK(std::to_string(heal->max[0]) == row[44]);
+        CHECK(std::to_string(heal->target_type) == row[98]);
+        CHECK(std::to_string(heal->level_needed(2)) == row[105]); // cleric
+    }
     game::EqStrings strings;
     strings.load(*test::game_dir());
     game::mechanics::GameTables tables;
