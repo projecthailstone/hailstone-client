@@ -417,7 +417,7 @@ close it while assigned to Main menu. Back + Start opens the keyboard only while
 Each tile opens the gamepad window, or the C++ window in cursor mode where
 there is none:
 
-- Inventory, Find Items (the Advanced Inventory), Spells, Buffs, Abilities, AA, Skills, Map, Group, Targets, Pet,
+- Inventory, Find Items (the Advanced Inventory), Augment Planner, Spells, Buffs, Abilities, AA, Skills, Map, Group, Targets, Pet,
   Potion Belt, Raid, Guild, Friends, Recent Teammates, Who, Bazaar, Quests, Mail, Chat, Options;
 - All Windows: every window of the EQ menu;
 - More (`system.lua`), the game's other windows: help, a bug report, the storyline, the NPC journal, adventures,
@@ -457,6 +457,12 @@ Find Items tile, the inventory's Advanced button): everything worn, carried, ban
   and Keep all shown. LB and RB page through the confirmation's list of affected items followed by skipped rows.
   While a job runs, its progress and Stop.
 - `/finditem <text>` opens it searching for that, its filters cleared.
+
+**Augment Manager** (`/augments`) opens from the main menu's **Augment Planner** tile.
+Press A on an empty socket in Item Details to find compatible augments. In Advanced Inventory,
+**Augments** carries the current item search into **All augments**. LB and RB switch between the finder,
+the full list and the optimizer. A selects a socket or inspects an augment. X pins a finder result to a
+worn socket. Use A to keep the current contents of a socket in the plan or check off a move.
 
 **Spell gems and the spell book**: A on a spell takes it (sitting or mounted), then A on a gem memorizes it there.
 X on a gem forgets its spell; X on a spell picks it up to move in the book (the stock right click,

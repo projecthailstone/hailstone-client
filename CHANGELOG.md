@@ -5,6 +5,7 @@
 - In Modern and Gamepad, the minimap now stays on your zone while you browse another zone's map. Your trail, markers and click-to-walk still work on the minimap.
 - Direct3D 12 and OpenGL now show 3D item and Marketplace previews. Alt + right-click equipment to try it on. In Inventory, choose **Dye** to see colours on your character before saving.
 - Search retained chat across tabs and windows in Modern and Gamepad. Pick a match to read it in context, step between matches, or return to live chat. Hide the search button for a character in the Chat Window Manager's chat-wide settings. If the original channel or recipient changes after a jump, the draft stays unsent.
+- Choose **Inventory → Augment Planner** in the main menu or type `/augments` to find loose and socketed augments across your gear, bags and banks. Right-click an empty socket to see what fits. Optimize worn AC, HP or mana and follow a checklist of withdrawals, removals and insertions.
 - See 0.8.0-beta below for the current candidate's changes.
 - Mounts are ridden as in the original: you stand on a Whirligig, Gnomish Balloon, Gnomish Rocket Pack or Flying Carpet and sit on a Gnomish Hovering Transport. Every mount used the horse's pose before.
 - Headless boxes: mounts work. `/dismount` said "You are not currently on a mount", `${Me.Mount}` was empty and the box moved your character as if on foot.
