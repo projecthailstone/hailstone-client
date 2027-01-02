@@ -429,8 +429,12 @@ All little-endian; after OpenEQ's `modern.rs`:
   - vertices `{position, normal, [v3: colour u32], uv, [v3: 8 bytes]}`;
   - triangles `{3 indices, material (−1 none), flags}`;
   - per vertex `{count ≤ 4, 4 × {bone, weight}}` (weights normalised). A weight on a bone that does not exist
-    (-1) or that is not a number is skipped, not the model refused; a vertex left with none follows bone 0. A few
-    shipped models have them (MTH, I00, SHI, some armour pieces).
+    (-1) or that is not a number is skipped, not the model refused. A few shipped models have them (MTH, I00, SHI,
+    some armour pieces). A vertex left with no usable weight is shared equally between the bones it names, and
+    follows bone 0 only when it names none. Six right shoulders have 24 such vertices each (16 with two NaN weights,
+    8 with a lone 0): IT97514, IT110014, IT111214, IT112014, IT113214 and IT114014. On bone 0 they stretched the
+    shoulder into a blade behind the head. Hailstone draws those shoulders whole; what the original draws there is
+    not traced (docs/unknowns.md).
 - An `EQGM` puts its single piece's vertices and triangles before the bones.
 
 Stored rotations are the conjugate of the usual convention.

@@ -1347,6 +1347,10 @@ The experimental texture broker (docs/graphics.md "Shared GPU textures", docs/re
   - Keep the initial rigid transform (bone world multiplied by the adjustment).
   - The old bracer UV symptom matches a flip the current parser avoids; current glove/bracer visuals still need native comparison.
   - Later changes to a child's own matrix are not traced. No extra inverse bind is invented for geometry without a skeleton.
+- **Hero's Forge shoulders with broken weights.** `player` (docs/formats/characters.md, the six right shoulders)
+  - Now: a vertex with only NaN or zero weights is shared equally between the bones it names, so the shoulder is whole.
+  - Not seen: what the original draws there. NaN positions would drop those triangles and leave small gaps.
+  - Settle: a human woman in Dark Dragon arms in the original, seen from the right and behind.
 - **Modern Hero's Forge.** `player`
   - Uses an armour-specific alias resolver and native normal/environment maps in modern lighting.
   - Need original-client comparison: fits across every race/gender, animation, preview and illusion/equipment transition.
