@@ -71,26 +71,56 @@ std::string join(const std::vector<std::string>& list) {
 void ClientApp::start_box_set() {
     ui::BoxSetsView& b = login_view_.box;
     const BoxSet* chosen = ui::selected_box_set(login_view_);
-    if (!chosen || login_view_.box_launching || login_view_.busy) return;
+    if (!chosen || login_view_.busy) return;
+    // Characters of any set join a launch that still has windows (as from the in-game Box Set window). Only one server's
+    // can run from a window at a time (box_dir_, where their status is).
+    const bool joins = box_launcher_.queued() || box_clients_.running() > 0;
+    if (joins && box_server_id_ != ui::selected_profile_id(login_view_)) {
+        b.status = {"Characters on another server still run from this window: close their windows first.", true};
+        return;
+    }
     if (addons_) addons_->wait_moves(); // an add-on install under way finishes before anything of it may load
     if (const auto missing = ui::box_missing_passwords(login_view_); !missing.empty()) {
         b.status = {"No saved password for " + join(missing) + ": save them first (Passwords).", true};
         return;
     }
-    const BoxSet set = *chosen; // (storing the settings reads the profiles again)
+    BoxSet set = *chosen; // (storing the settings reads the profiles again)
+    // An account that plays already, from any window, set or earlier run of the client, is left alone.
+    std::size_t count = 0, online = 0;
+    for (auto& e : set.entries) {
+        if (!e.on) continue;
+        if (ui::box_online(login_view_, e.username)) {
+            e.on = false;
+            ++online;
+        } else ++count;
+    }
+    if (count == 0 && online > 0) {
+        b.status = {"Nothing to start: those characters run already.", false};
+        return;
+    }
     auto saved = ui::store_login_settings(login_view_, config_);
     if (!saved) return; // the status says why
     drop_login_scene(); // only now: a press that starts nothing leaves the scene up
     config_.save(config_path_);
     box_server_id_ = saved->id;
     box_dir_ = box_status_dir(saved->id);
-    std::size_t count = 0;
-    for (const auto& e : set.entries) count += e.on ? 1 : 0;
     // This window plays the first entry that is not a box, unless the set keeps it the launcher; a set of boxes alone
     // leaves it the launcher too (it shows them).
-    const bool self = box_launcher_.start(set, !set.launcher, Clock::now());
-    // an earlier run's status files and commands are not this launch's
+    bool self = false;
+    if (joins) {
+        const auto joined = box_launcher_.join(set, !set.launcher, Clock::now());
+        self = joined.self;
+        if (joined.count == 0) {
+            b.status = {"Nothing to start: those windows run or wait already.", false};
+            return;
+        }
+        count = joined.count;
+    } else {
+        self = box_launcher_.start(set, !set.launcher, Clock::now());
+    }
+    // an earlier run's status files and commands are not this launch's (one already running keeps its own)
     for (const auto& w : box_launcher_.windows()) {
+        if (w.running()) continue;
         remove_box_status(box_dir_, w.entry.username);
         clear_box_commands(box_dir_, w.entry.username);
     }
@@ -183,14 +213,17 @@ void ClientApp::update_box_launch() {
         // window started them, by their status files (read on the reader thread: what the last read found).
         std::string server_id;
         const std::optional<BoxSet> set = box_view_set(server_id);
-        if (box_launcher_.empty() && set) {
+        if (box_launcher_.empty() && !server_id.empty()) {
             box_server_id_ = server_id;
             box_dir_ = box_status_dir(server_id);
         }
         // (the account this window plays and writes the status of: a box window's own, or its launch's first)
         const std::string own = opts_.box_child ? opts_.account : box_self_written_;
         const BoxSet* const view_set = set ? &*set : nullptr;
-        box_launch_watch_.update(box_dir_, box_view_accounts(box_launcher_, view_set, own), now, {});
+        // (the server's other sets: a box started from any of them is listed too, and can be shown)
+        const BoxSets* const all_sets = !server_id.empty() && server_id == ui::selected_profile_id(login_view_)
+                                            ? &login_view_.box.sets : nullptr;
+        box_launch_watch_.update(box_dir_, box_view_accounts(box_launcher_, view_set, own, all_sets), now, {});
         for (std::size_t i = 0; i < box_launcher_.windows().size(); ++i) {
             const auto& w = box_launcher_.windows()[i];
             if (w.self) box_launcher_.report(i, own_box_status());
@@ -199,11 +232,11 @@ void ClientApp::update_box_launch() {
         }
         box_view_ = box_view_rows(box_launcher_, view_set, own, [&](std::string_view account) {
             return box_launch_watch_.live(box_dir_, account);
-        });
+        }, all_sets);
         update_box_display();
         // the panel's view
         ui::BoxLaunchView v;
-        v.set = set ? set->name : std::string(); // (a launch of several sets: all their names)
+        v.set = set ? set->name : std::string("Running characters"); // (a launch of several sets: all their names)
         v.queued = box_launcher_.queued();
         v.can_show = !plays_own_character();
         bool shown_left_world = false;
@@ -221,6 +254,7 @@ void ClientApp::update_box_launch() {
             r.self = w.self;
             r.running = w.running;
             r.launches = w.launches;
+            r.other_set = w.other_set;
             r.headless = w.entry.headless;
             r.set_character = w.entry.character;
             r.linked = w.box && box_copies_ &&
@@ -291,7 +325,7 @@ void ClientApp::update_box_display() {
         box_display_refusals_.clear();
         return;
     }
-    // The set's headless boxes that run, and those of them whose status says where their stream link is.
+    // The server's headless boxes that run, of any set, and those of them whose status says where their stream link is.
     bool any = false;
     std::vector<BoxCopies::Box> boxes;
     std::map<std::string, std::string> refusals;
@@ -366,7 +400,7 @@ bool ClientApp::plays_own_character() const {
 
 std::optional<std::string> ClientApp::cannot_show_box() const {
     if (plays_own_character()) return "this window plays a character of its own (a display login shows boxes)";
-    if (!box_copies_) return "no headless box of this window's set runs";
+    if (!box_copies_) return "no headless box runs";
     return std::nullopt;
 }
 
@@ -1056,6 +1090,9 @@ void ClientApp::close_box_display() {
 }
 
 std::string ClientApp::box_self_account() const {
+    // (showing a box it plays no character: the login name left on its login screen is free to start, and its row in the
+    // launch as this window's own would end the showing, plays_own_character)
+    if (showing_box()) return {};
     if (opts_.box_child) return opts_.account;
     return login_view_.username;
 }
@@ -1334,7 +1371,7 @@ void ClientApp::box_launch_action(ui::BoxLaunchAction action, int index) {
     case A::CloseAll:
         box_launcher_.stop();
         for (const BoxViewRow& r : box_view_)
-            if (!r.self && r.running) quit(r);
+            if (!r.self && r.running && !r.other_set) quit(r);
         break;
     case A::Clear:
         // (the launch put away; the set's windows that run stay listed)
@@ -1365,17 +1402,37 @@ void ClientApp::hsbox_command(std::string_view args) {
         return;
     }
     if (box_view_.empty()) return say("No box set's windows run.");
-    const std::string& set_name = box_launch_view_.set;
-    if (c.kind == K::CloseAll) {
-        say("Closing every other window of " + set_name + ".");
-        act(A::CloseAll, -1);
-        return;
-    }
     const auto& ws = box_view_;
+    const bool all = c.kind == K::CloseAll || c.kind == K::CampAll;
+    const BoxSet* const named = all && !c.name.empty() ? find_box_set(login_view_.box.sets, c.name) : nullptr;
+    if (all && !c.name.empty() && !named) {
+        std::vector<std::string> names;
+        for (const auto& s : login_view_.box.sets.sets) names.push_back(s.name);
+        return say("No box set " + c.name + ". The sets: " + join(names) + ".");
+    }
+    const std::string set_name = named ? named->name : box_launch_view_.set;
+    if (c.kind == K::CloseAll) {
+        if (!named) {
+            say("Closing every other window of " + set_name + ".");
+            act(A::CloseAll, -1);
+            return;
+        }
+        // The set's that run, whichever set they were started from; those still waiting are left out of the launch.
+        int closed = 0;
+        for (const std::size_t k : box_set_rows(ws, named)) {
+            if (ws[k].self) continue;
+            const bool waits = ws[k].launch && ws[k].state == BoxWindowState::Waiting && !ws[k].skipped;
+            if (!ws[k].running && !waits) continue;
+            act(ws[k].running ? A::Close : A::Skip, static_cast<int>(k));
+            ++closed;
+        }
+        if (closed == 0) return say("No other window of " + set_name + " runs.");
+        return say("Closing every other window of " + set_name + ".");
+    }
     if (c.kind == K::CampAll) {
         // The set's boxes in the world (a window of the set camps there: it takes no camp from here).
         int camped = 0;
-        for (std::size_t k = 0; k < ws.size(); ++k) {
+        for (const std::size_t k : box_set_rows(ws, named)) {
             if (!ws[k].box || ws[k].state != BoxWindowState::InWorld) continue;
             act(A::Camp, static_cast<int>(k));
             ++camped;
@@ -1385,7 +1442,7 @@ void ClientApp::hsbox_command(std::string_view args) {
                                set_name));
     }
     const auto found = find_box_window(ws, c.name);
-    if (!found) return say("No " + c.name + " in the box set " + set_name + ".");
+    if (!found) return say("No " + c.name + " runs in any of this server's box sets.");
     const BoxViewRow& w = ws[*found];
     const std::string who = !w.character.empty() ? w.character : w.entry.username;
     const int index = static_cast<int>(*found);

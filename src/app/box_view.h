@@ -33,16 +33,22 @@ struct BoxViewRow {
     bool running = false; // its window or box runs (this window's: always)
     bool box = false;     // a running headless box (one the display can show)
     bool skipped = false; // a launch window left out (Skip, Stop)
+    bool other_set = false; // runs from another of the server's sets: listed and attached to, not in Close all or camp-all
     int launches = 0;     // started by this window, how many times
 };
 
 // The launch's windows first, in its order, then `set`'s other accounts whose status `status_of` finds (a running
 // window or box: its lock held), in the set's order; never `own_account` (this window's, "" none) a second time.
 // `status_of` answers the last read of an account's running status (nullopt: none runs, or not read yet).
+// Last, the running accounts of the server's other sets (`all`, null none), each account once (BoxViewRow::other_set):
+// any running box can be shown, whichever set it was started from.
 std::vector<BoxViewRow> box_view_rows(const BoxLauncher& launcher, const BoxSet* set, std::string_view own_account,
-                                      const std::function<std::optional<BoxStatus>(std::string_view)>& status_of);
+                                      const std::function<std::optional<BoxStatus>(std::string_view)>& status_of,
+                                      const BoxSets* all = nullptr);
 
-// The accounts whose status the view needs read: the launch's started windows and the set's other accounts.
-std::vector<std::string> box_view_accounts(const BoxLauncher& launcher, const BoxSet* set, std::string_view own_account);
+// The accounts whose status the view needs read: the launch's started windows, the set's other accounts and those of
+// the server's other sets (`all`).
+std::vector<std::string> box_view_accounts(const BoxLauncher& launcher, const BoxSet* set, std::string_view own_account,
+                                           const BoxSets* all = nullptr);
 
 } // namespace hailstone::app
