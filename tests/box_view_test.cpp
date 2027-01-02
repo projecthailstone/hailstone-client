@@ -98,3 +98,45 @@ TEST_CASE("Box view: the launch's windows first, as it has them; the set's other
     CHECK(after[0].box);
     CHECK(after[1].entry.username == "acct3");
 }
+
+TEST_CASE("Box view: running accounts of the server's other sets are listed last, once, and marked") {
+    const auto entry = [](const char* account) { return BoxEntry{account, "W", account, {}, true, false}; };
+    BoxSets all;
+    all.sets.resize(3);
+    all.sets[0].name = "Old";
+    all.sets[0].entries = {entry("main"), entry("healer")};
+    all.sets[1].name = "Casters";
+    all.sets[1].entries = {entry("main"), entry("wizard"), entry("TANK")};
+    all.sets[2].name = "Tank";
+    all.sets[2].entries = {entry("main"), entry("tank"), entry("idle")};
+    const auto status_of = [](std::string_view a) -> std::optional<BoxStatus> {
+        if (iequals(a, "tank")) return status(BoxWindowState::InWorld, "Rekken", true);
+        if (iequals(a, "healer")) return status(BoxWindowState::InWorld, "Clerah", true);
+        return std::nullopt;
+    };
+    BoxLauncher none;
+    // Viewing a set without the tank's box: it is listed all the same, and can be shown.
+    auto rows = box_view_rows(none, &all.sets[0], "", status_of, &all);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].entry.username == "healer");
+    CHECK_FALSE(rows[0].other_set);
+    CHECK(rows[1].character == "Rekken");
+    CHECK(rows[1].other_set);
+    CHECK(rows[1].box);
+    // No set viewed: every running one. This window's own account never is.
+    CHECK(box_view_rows(none, nullptr, "", status_of, &all).size() == 2);
+    CHECK(box_view_rows(none, nullptr, "Healer", status_of, &all).size() == 1);
+    CHECK(box_view_accounts(none, &all.sets[2], "main", &all) ==
+          std::vector<std::string>{"tank", "idle", "healer", "wizard"});
+
+    // A launch of one set, a box of another running: after the launch's rows.
+    BoxLauncher l;
+    l.start(all.sets[0], false, BoxLauncher::Clock::time_point{});
+    const BoxSet launched = l.all_sets();
+    rows = box_view_rows(l, &launched, "", status_of, &all);
+    REQUIRE(rows.size() == 3);
+    CHECK_FALSE(rows[1].other_set); // (healer, in the launch)
+    CHECK(rows[2].character == "Rekken");
+    CHECK(rows[2].other_set);
+    CHECK_FALSE(rows[2].launch);
+}

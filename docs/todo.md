@@ -227,6 +227,7 @@ Server-dependent systems stock EQEmu never sends keep their live checks open pas
   - Tests in `tests/hit_by_spell_vectors_test.cpp` and `tests/feign_death_spell_test.cpp`. Check moving actors and zone boundaries live (docs/unknowns.md).
 - [x] **Chat links** in both packs use separate item and achievement colors in drafts and history. Backspace and Delete remove whole links ([Chat link colors](dev-ui.md#chat-link-colors)).
 - [x] **Modern Chat Window Manager** with drag and drop, click-to-choose, routing grid, batch assignment, visibility, Undo and optional full right-click menus ([Modern chat tabs](dev-ui.md#modern-chat-tabs)).
+- [x] **Chat window appearance** in Modern and Gamepad. Change all current tabs in one window or override a single tab ([Modern chat tabs](dev-ui.md#modern-chat-tabs), [Gamepad chat](gamepad.md#gamepad-windows)).
 - [x] Optional idle fading in Modern's UI Managers, with independent hotbar settings and hover, content, combat, target and pet triggers ([Transparency and fading](dev-ui.md#transparency-and-fading)).
 - [x] **Spell Hit Modes: Normal, Abbreviated and Number Only** for direct damage, DoTs, heals and HoTs; full log lines and incoming-chat hooks kept (docs/mechanics.md "Spell hit modes"). Seen live 2026-11-18 with direct damage and heals; DoTs and HoTs not tried.
 - [x] **Personal and guild tribute.**
@@ -1106,7 +1107,8 @@ The lists below name only what is still missing (checked against the registered 
   - Open: not checked live (bulk tribute, withdraw and destroy against a real EQEmu especially; the gamepad window with a physical pad); a key binding.
   - [x] Sell marks are the client's, as Keep marks are (`sell_items.txt`, `net/sell_items.h`, UI API 1.23), so both packs share them; each pack folds its old `items.<name>.junk` key in once.
 - [x] **The bank as last seen** (`game/bank_snapshot.h`, `bank.dat` per character; docs/mechanics.md "The bank as last seen"). EQEmu's `Inventory:LazyLoadBank` sends the bank only near a banker, so the Advanced Inventory and `/finditem` list the last copy until then, marked stale and out of reach (`hs.BankSeen`). Seen live (playprobe `--bank-file`).
-  - Open: a server with the rule off, the real client's window live (docs/unknowns.md); socketed augments are not listed or searched yet.
+  - Open: a server with the rule off, the real client's window live (docs/unknowns.md).
+- [x] **Augment Manager** (Modern and Gamepad). Find loose and socketed augments across inventory and banks, open compatible matches from an empty socket and plan worn assignments with a move checklist. See [Socketed augments](mechanics.md#socketed-augments).
 - [x] **Modern UI item marks are kept per server and character** (junk, locked slots, bag filters; `ui/modern/lib/itemtools.lua`). `items.` keys are the character's settings (`LuaUi::character_setting`), in `servers/<profile>/.../ui-modern.txt`. Marks from the shared file are read until the character changes them; a layout copy leaves them.
 - [x] **The client's settings per character** (docs/layout.md "A character's settings"). The character's own `hailstone.ini` from the entry into the world, made from the shared one at its first entry; applied on entering and leaving: graphics, frame caps, sound, mouse, keys, gamepad, the game switches.
   - Open: not seen live with two clients; copying one character's settings to another or back to the shared ones; the window's place per character; the character's file in a bug report (it would share `settings/hailstone.ini` with the shared one).

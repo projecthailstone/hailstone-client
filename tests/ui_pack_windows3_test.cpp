@@ -314,6 +314,93 @@ TEST_CASE("UI packs (modern): Chat Window Manager moves Tell by drag or click an
     CHECK(s.lua.load_status().errors.empty());
 }
 
+TEST_CASE("UI packs (modern): Chat Window Manager edits one window and links to each tab's appearance") {
+    test::ScratchDir scratch("ui_pack_chat_appearance");
+    const auto dir = scratch.path();
+    fs::create_directories(dir / "game");
+    fs::copy(fs::path(__FILE__).parent_path().parent_path() / "ui" / "modern", dir / "modern", fs::copy_options::recursive);
+    std::unique_ptr<ImGuiContext, decltype(&ImGui::DestroyContext)> context(ImGui::CreateContext(), ImGui::DestroyContext);
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    Session s(dir, "modern");
+    s.lua.set_entry_scripts({"chat_window_manager.lua"});
+    s.host.layout_setting = [&](std::string_view key) { return s.lua.setting(key); };
+    s.host.set_layout_setting = [&](std::string_view key, std::string_view value) { s.lua.set_setting(key, value); };
+    s.host.option_choices = [](std::string_view) { return std::vector<std::string>{"Default", "Roboto"}; };
+    REQUIRE(app::chat_tabs::new_tab(1, "Social") == 2);
+    REQUIRE(app::chat_tabs::new_window("Combat") == 3);
+    REQUIRE(app::chat_tabs::select(1, 1));
+    s.lua.set_setting("chat.tabFont.1", "15");
+    s.lua.set_setting("hud.pos.Chat1", "50,90");
+    s.lua.set_setting("hud.size.Chat1", "360,230");
+    s.lua.set_setting("hud.pos.Chat3", "250,90");
+    s.frames(2);
+    const auto run = [&](const char* code) {
+        auto* L = s.lua.state();
+        const int rc = luaL_dostring(L, code);
+        REQUIRE_MESSAGE(rc == LUA_OK, (rc == LUA_OK ? "" : lua_tostring(L, -1)));
+    };
+    run(R"lua(
+        targets, labels = {}, {}
+        local function capture(id)
+          local x0, y0, x1, y1 = ui.GetItemRect()
+          targets[id] = {(x0 + x1) / 2, (y0 + y1) / 2}
+        end
+        for _, method in ipairs({"Button", "Checkbox", "SliderInt", "Selectable", "BeginCombo"}) do
+          local original = ui[method]
+          ui[method] = function(id, ...)
+            local result, changed = original(id, ...)
+            if method == "BeginCombo" then labels[id] = ... end
+            if method ~= "BeginCombo" or not result then capture(id) end
+            return result, changed
+          end
+        end
+        function snapshot() return select(2, hs.UI.chat.ManagerState()) end
+    )lua");
+    s.api.show("ChatWindowManagerWindow", true);
+    s.frames(4);
+    const auto click = [&](const char* label) { click_captured_control(s, label); };
+    click("Windows");
+    run("assert(labels['##tab label size'] == '15' and labels['##font size'] == '15 px (style 3)')");
+    click("##font size");
+    click("20 px bold (style 5)");
+    click("##font face");
+    click("Roboto");
+    click("Show scrollbar");
+    click("##timestamps");
+    click("24-hour");
+    run(R"lua(
+        local state = snapshot()
+        local a, b = state.windows[1], state.windows[2]
+        assert(a.font == 5 and a.face == 'Roboto' and a.time == '24h-minutes' and not a.scrollbar)
+        assert(b.font == 3 and b.face == '' and b.time == 'off' and b.scrollbar)
+    )lua");
+    click("##window scale");
+    click("##window opacity");
+    click("Collapse to tab strip");
+    CHECK_FALSE(s.lua.setting("hud.scale.Chat1").empty());
+    CHECK_FALSE(s.lua.setting("hud.alpha.Chat1").empty());
+    CHECK(s.lua.setting("hud.rolled.Chat1") == "1");
+    click("Reset position");
+    click("Reset size");
+    CHECK(s.lua.setting("hud.pos.Chat1").empty());
+    CHECK(s.lua.setting("hud.size.Chat1").empty());
+    CHECK(s.lua.setting("hud.scale.Chat1").empty());
+    CHECK(s.lua.setting("hud.pos.Chat3") == "250,90");
+    CHECK(s.lua.setting("hud.rolled.Chat3").empty());
+    click("Appearance"); // last row, Social
+    click("##font size");
+    click("16 px (style 4)");
+    click("Windows");
+    run("assert(labels['##font size'] == 'Mixed' and snapshot().tabs[1].font == 5 and snapshot().tabs[2].font == 4)");
+    click("##chat window");
+    click("Combat [3]");
+    click("Highlight new messages");
+    run("assert(snapshot().windows[1].highlight and not snapshot().windows[2].highlight)");
+    CHECK(app::chat_tabs::group(1).selected == 1);
+    CHECK(s.lua.load_status().errors.empty());
+}
+
 TEST_CASE("UI packs (modern): Chat Window Manager owns text filters and respects Options contributions for tells") {
     test::ScratchDir scratch("ui_pack_chat_settings");
     const auto dir = scratch.path();
@@ -5446,7 +5533,7 @@ TEST_CASE("UI packs: socketed augment options open from the item display") {
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad | ImGuiBackendFlags_RendererHasTextures;
         Session s(dir, pack);
-        s.lua.set_entry_scripts({"itemdisplay.lua", "menus.lua"});
+        s.lua.set_entry_scripts({"itemdisplay.lua", "menus.lua", "augmentmanager.lua"});
         using Access = net::GameConnectionTestAccess;
         Access::state(s.conn) = net::ConnectionState::InZone;
         Access::profile(s.conn).emplace();
@@ -5481,7 +5568,7 @@ TEST_CASE("UI packs: socketed augment options open from the item display") {
               local clicked = invisible(id, ...)
               if id == "##sockIDW_Socket_Slot_1_Item" then capture("icon") end
               if id == "##augment-IDW_Socket_Slot_1_Item" then capture("row") end
-              if id == "##augment-IDW_Socket_Slot_2_Item" then emptySocketButton = true end
+              if id == "##augment-IDW_Socket_Slot_2_Item" or id == "##sockIDW_Socket_Slot_2_Item" then capture("empty") end
               return clicked
             end
             ui.TextColored = function(r, g, b, a, text)
@@ -5490,7 +5577,6 @@ TEST_CASE("UI packs: socketed augment options open from the item display") {
             end
         )lua") == LUA_OK);
         s.frames(30);
-        REQUIRE(luaL_dostring(L, "assert(not emptySocketButton)") == LUA_OK);
         const auto target = [&](const std::string& name) {
             INFO(name);
             REQUIRE(luaL_dostring(L, ("return table.unpack(assert(socketTargets." + name + "))").c_str()) == LUA_OK);
@@ -5549,6 +5635,32 @@ TEST_CASE("UI packs: socketed augment options open from the item display") {
             const auto [name, name_x, name_y] = target("name");
             right_click(name_x, name_y);
         }
+        // Empty sockets have a finder instead of a remove/destroy menu.
+        const auto [empty, ex, ey] = target("empty");
+        REQUIRE(empty != 0);
+        io.AddMousePosEvent(ex, ey);
+        s.frames(1);
+        io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
+        s.frames(1);
+        io.AddMouseButtonEvent(ImGuiMouseButton_Right, false);
+        s.frames(4);
+        CHECK(s.host.menus.empty());
+        CHECK(s.api.shown("AugmentManagerWnd"));
+        CHECK(ImGui::FindWindowByName(gamepad ? "Augment Manager" : "###modern.AugmentManagerWnd") != nullptr);
+        REQUIRE(luaL_dostring(L, R"lua(
+          local inv = hs.UI.inventory
+          local data = inv.AugmentItems()
+          assert(data.target == 2 and data.wornCount == 2 and data.sockets[2].current == 0)
+          local rows, counts = inv.AugmentMatches(data.revision, 0, 3, 1, "testaug")
+          assert(#rows == 1 and counts[1] == 1 and counts[2] == 0 and counts[3] == 1)
+          local aug = data.augments[rows[1].augment]
+          assert(aug.host == "Test Breastplate" and aug.distiller == 1003 and aug.source == 1)
+          assert(inv.OpenAugments("TestAugment"))
+          assert(inv.AugmentItems().query == "TestAugment")
+          assert(not inv.InspectAugment(data.revision + 1, 1))
+          assert(not inv.AugmentMatches(data.revision + 1, 0))
+        )lua") == LUA_OK);
+        s.frames(3);
         CHECK(ImGui::FindWindowByName("UI errors") == nullptr);
     }
 }

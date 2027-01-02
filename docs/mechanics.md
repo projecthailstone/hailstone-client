@@ -808,6 +808,36 @@ activity id, not packet order) has a type other than 0/-1 and a nonempty zone li
 
 ## Socketed augments
 
+Open **Inventory → Augment Planner** in the main menu or type `/augments`. On Gamepad, choose the
+**Augment Planner** tile beside **Find Items**. Right-click an empty socket on an owned item in
+the item display to open **Socket finder** there. A socket in the manager can also be selected to compare
+replacements. The finder checks the socket type, item restrictions, existing augments and character use
+rules with the client's insert checks. For worn gear it also leaves out an augment above your level, or for
+another race or deity: the insert is allowed, but the whole item then gives no stats. It simulates freeing both sockets. Moving a stone between worn
+items can leave the worn total unchanged even when it adds a large bonus to its new host.
+
+**All augments** finds loose and installed copies by name, including items in bags, the bank and shared
+bank. Use `/augments <name>` or the **Augments** button beside the Advanced Inventory search to carry the
+search over. The count on that button covers all locations, independent of inventory filters. An installed
+copy identifies its host and socket. It stays out of the inventory bulk selection. A loose stack has one
+row with its quantity. You can assign separate units to different sockets. Split off one at a time to
+insert them. A bank marked **last seen** is the saved copy. Confirm those items at the banker first.
+
+**Optimizer** maximizes one of AC, HP or mana from augments in worn sockets through Power Source.
+Ammo remains searchable as a source. The numbers are item bonuses before character caps and level scaling.
+Choose whether to include banked items, allow removals that need distillers, or avoid removals altogether.
+Pin a desired match from the finder or keep a socket's current contents. The planner uses each physical
+copy at most once, keeps appearance sockets unless explicitly pinned, and prefers cheaper changes on
+ties. If a pin conflicts with these choices, release it or change the restrictions. The totals compare
+the actual item contributions of the proposed set. Interactions between scaled sockets or a bounded
+search for conflicting combinations can make the choice approximate.
+
+The checklist shows withdrawals, removals and insertions in that order. Check that you have the required
+distillers and enough bag space. The plan never moves items, spends a distiller or destroys an augment.
+Changes to the inventory or bank invalidate the preview and pins. An open checklist keeps the original
+steps so you can mark them off while moving items. Return to the plan to recalculate it. Use the item
+display for the actual changes, which the server checks.
+
 Inspect a worn or carried item, then right-click the socketed augment’s icon or name. In Gamepad, focus its row
 and press A. With an empty cursor, **Remove** returns the augment to the cursor. If the augment requires a
 distiller, have the matching Augmentation Distiller or a Perfected Augmentation Distiller in your possessions
@@ -2060,7 +2090,18 @@ Classic player models with no riding animation use a seated pose on compatible s
 riding animation still use it.
 
 If a summon-mount buff ticks before both actors are built, Hailstone waits for actor creation to retry the link.
-This includes the destination zone's initial spawns and a rider whose appearance changes at zone-in.
+This includes the destination zone's initial spawns and a rider whose appearance changes at zone-in. A headless box
+builds no actors, so it links them at the buff tick without waiting (`MountQueries::makes_actors`).
+
+**How a mount is ridden** is its race's last field (91) in `racedata.txt` (`HeightTables::rider_animation`; 0x7f4780,
+0x7f4490). Five races have one in RoF2's file: 682 Whirligig, 683 Gnomish Balloon, 684 Gnomish Rocket Pack and 720
+Flying Carpet 0x20, and 685 Gnomish Hovering Transport 0x26.
+
+- Riders of races 1 to 12, 26, 128, 130 and 522: 0x20 and 0x24 give 0x20 (P01, standing), 0x26 gives 0x26 (P07,
+  sitting), any other value 0x24 (P04). Every other rider race: 0x24.
+- Without a value: 0x4a (P09), or 0x4e (L10) while the mount moves at its run speed. A mount with one never gallops.
+- New-style models (0x58b067): a player's walk, run, turn and idle sequences (0x68 to 0x81) found in the mount column
+  become the pose's sequence in the base column. Attacks and casts keep the mount column.
 
 ## Name sprites
 
@@ -3245,7 +3286,8 @@ EnumerateBones @0x10040f80, BlendToAnimation @0x1003fcc0.
 **Which group plays what:**
 
 - Classic models (0x4b15b0): the animation asked goes to group 0, the "queued" one to group 1, the same except:
-  - a rider: the rider animation 0x4a / 0x4e on the legs, the action on the arms;
+  - a rider: the rider animation on the legs (below, "Riding with classic models and illusions"), the action on the
+    arms;
   - a moving (+0x7c not 0) humanoid (body type 1) starting an action of table 0xdced38 (C02..C09 and 0x27..0x2c):
     nothing queued, the legs keep moving.
 

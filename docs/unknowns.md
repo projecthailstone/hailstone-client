@@ -557,6 +557,8 @@ The experimental texture broker (docs/graphics.md "Shared GPU textures", docs/re
     - the air friction (0.99 a frame) makes a standing jump reach about 5.2 at 60 frames a second, 4.8 at 144 and 3.1 at 500.
   - Settle: timing jumps and falls in the original at known frame rates.
 - **Mounts.** `player` The camera does not turn about the seat with the mount's pitch.
+  - A live folder's `racedata.txt` is not known to say how a mount race is ridden (RoF2's field 91): every mount has the
+    horse's pose there.
 - **Cameras** `player` (game/cameras.h). Tracing these functions would settle each:
   - the user cameras' look-at pitch takes CMath's table arctangent (EQGraphicsDX9 0x100b9490); its rounding is not
     traced (truncated here);
@@ -1325,6 +1327,9 @@ The experimental texture broker (docs/graphics.md "Shared GPU textures", docs/re
 - **The own model's ornaments after a gear change** `player` (`game::worn_look`). Follow PcClient_RefreshWornSlotVisual @0x4919b0.
   - Not traced: whether the original redraws its own model at zone-in from the spawn record or from its inventory.
   - The original's material override from ItemBase+0xf0 is not used: stock EQEmu always sends -1 there.
+  - Not traced: what the original shows when the server names no ornament model for an item with an ornament in its
+    socket, and for a hero's forge model below 1000. Now: both as EQEmu shows them to everyone else
+    (docs/formats/characters.md). Settle: wear such a piece in the original after a login.
 - **Armour colours under an illusion of a race without per-slot armour.** `player`
   - The RoF2 client draws a player under a skeleton illusion in dyed armour with undyed bones (seen by the user), so
     `game::drawn_appearance` drops slots 0-6's tints for every race outside `is_pc_model_race`.
