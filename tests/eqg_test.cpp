@@ -1132,11 +1132,11 @@ TEST_CASE("EQG character meshes: with bones v runs up from the texture's bottom 
 }
 
 TEST_CASE("EQG character meshes: a bad bone weight (bone -1, NaN) is skipped, the model still loads") {
-    std::vector<glm::vec3> pos{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
-    std::vector<glm::vec2> uv{{0, 0}, {1, 0}, {0, 1}};
+    std::vector<glm::vec3> pos{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}};
+    std::vector<glm::vec2> uv(pos.size(), glm::vec2(0.0f));
     auto data = make_model(false, 1, {{"body", "Opaque_MaxCBS1.fx", "c_pma_bd_s00_c.dds"}}, pos, uv, {{0, 1, 2, 0, 0}});
-    // Two bones (the count after magic, version, string, material, vertex and triangle counts).
-    constexpr std::uint32_t kBones = 2;
+    // Three bones (the count after magic, version, string, material, vertex and triangle counts).
+    constexpr std::uint32_t kBones = 3;
     ByteWriter n;
     n.le<std::uint32_t>(kBones);
     std::copy(n.data().begin(), n.data().end(), data.begin() + 24);
@@ -1154,7 +1154,11 @@ TEST_CASE("EQG character meshes: a bad bone weight (bone -1, NaN) is skipped, th
     };
     const float nan = std::numeric_limits<float>::quiet_NaN();
     // Vertex 0: bone -1 next to a good weight on bone 1. Vertex 1: only a NaN weight. Vertex 2: one good weight.
-    const std::vector<std::vector<Weight>> weights{{{-1, 0.7f}, {1, 0.3f}}, {{1, nan}}, {{1, 1.0f}}};
+    // Vertices 3 and 4: the two kinds IT113214 has, a pair of NaN weights and a lone weight of 0. Vertex 5: a NaN
+    // beside a bone the model lacks. Vertex 6: no bone of the model at all.
+    const std::vector<std::vector<Weight>> weights{
+        {{-1, 0.7f}, {1, 0.3f}}, {{1, nan}},           {{1, 1.0f}}, {{2, nan}, {1, nan}}, {{2, 0.0f}},
+        {{3, 1.0f}, {2, nan}},   {{-1, 1.0f}, {9, nan}}};
     for (const auto& vertex : weights) {
         extra.le(static_cast<std::uint32_t>(vertex.size()));
         for (std::size_t k = 0; k < 4; ++k) {
@@ -1167,15 +1171,45 @@ TEST_CASE("EQG character meshes: a bad bone weight (bone -1, NaN) is skipped, th
     auto mesh = eqg_character::parse_mesh(data, "TST");
     REQUIRE(mesh.bones.size() == kBones);
     const auto& v = mesh.pieces.at(0).vertices;
-    REQUIRE(v.size() == 3);
+    REQUIRE(v.size() == weights.size());
     // The good weight left on vertex 0 carries it alone.
     CHECK(v[0].bones[1] == 1);
     CHECK(v[0].weights == glm::vec4(0.0f, 1.0f, 0.0f, 0.0f));
-    // Vertex 1 has nothing left: it follows bone 0.
-    CHECK(v[1].bones[0] == 0);
+    // Vertex 1 has no usable weight: it follows the bone it names, not the root.
+    CHECK(v[1].bones[0] == 1);
     CHECK(v[1].weights == glm::vec4(1.0f, 0.0f, 0.0f, 0.0f));
     CHECK(v[2].bones[0] == 1);
     CHECK(v[2].weights == glm::vec4(1.0f, 0.0f, 0.0f, 0.0f));
+    CHECK(v[3].bones[0] == 2);
+    CHECK(v[3].bones[1] == 1);
+    CHECK(v[3].weights == glm::vec4(0.5f, 0.5f, 0.0f, 0.0f));
+    CHECK(v[4].bones[0] == 2);
+    CHECK(v[4].weights == glm::vec4(1.0f, 0.0f, 0.0f, 0.0f));
+    CHECK(v[5].bones[0] == 2);
+    CHECK(v[5].weights == glm::vec4(1.0f, 0.0f, 0.0f, 0.0f));
+    // Vertex 6 has no bone to follow: the root.
+    CHECK(v[6].bones[0] == 0);
+    CHECK(v[6].weights == glm::vec4(1.0f, 0.0f, 0.0f, 0.0f));
+}
+
+TEST_CASE("The live combineplate.eqg: every vertex of IT113214, a right shoulder, follows the chest or the arm" *
+          doctest::skip(!hailstone::test::game_dir())) {
+    // The Dark Dragon arms' right shoulder on most Luclin women: 24 of its weights are NaN pairs or a lone 0.
+    const auto& game = *hailstone::test::game_dir();
+    const auto path = game.find("combineplate.eqg");
+    if (!path) return;
+    const auto data = PfsArchive::open(*path).read("it113214.mod");
+    REQUIRE(data);
+    const auto mesh = eqg_character::parse_mesh(*data, "IT113214");
+    REQUIRE(mesh.pieces.size() == 1);
+    for (const auto& v : mesh.pieces[0].vertices) {
+        float sum = 0.0f;
+        for (glm::length_t k = 0; k < 4; ++k) {
+            sum += v.weights[k];
+            if (v.weights[k] > 0.0f) CHECK(mesh.bones.at(v.bones[static_cast<std::size_t>(k)]).name != "ROOT_BONE");
+        }
+        CHECK(sum == doctest::Approx(1.0f));
+    }
 }
 
 TEST_CASE("EQG string tables: a name is cut at 256 bytes, however many references share a long run") {

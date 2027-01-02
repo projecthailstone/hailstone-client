@@ -252,19 +252,25 @@ MeshFile parse_mesh(std::span<const std::byte> data, std::string_view label) {
         }
     };
     // A few shipped models carry a broken weight here and there (MTH, I00, SHI, some armour pieces: bone -1 or a NaN
-    // weight). Such a weight is skipped rather than the whole model refused; the vertex's other weights still count,
-    // and a vertex left with none follows bone 0 like an unweighted one.
+    // weight). Such a weight is skipped rather than the whole model refused; the vertex's other weights still count.
+    // A vertex left with none still names its bones, and shares itself equally between them: on six right shoulders of
+    // RoF2's armour (IT113214 and its like) 24 vertices have only NaN or zero weights, and on bone 0, the root, they
+    // pulled the shoulder into a tall blade behind the head. One that names no bone of the model follows bone 0.
     std::uint32_t skipped_weights = 0;
     auto read_weights = [&](Piece& p) {
         for (auto& v : p.vertices) {
             std::uint32_t n = r.le<std::uint32_t>();
             if (n > 4) throw std::runtime_error("more than four bone weights");
             v.weights = glm::vec4(0.0f);
+            std::array<std::uint16_t, 4> named{}; // the model's bones it names, whatever their weights
+            glm::length_t named_count = 0;
             for (std::uint32_t k = 0; k < 4; ++k) {
                 auto bone = r.le<std::int32_t>();
                 float w = r.f32();
                 if (k >= n) continue;
-                if (bone < 0 || static_cast<std::uint32_t>(bone) >= nb || !std::isfinite(w) || w < 0.0f) {
+                const bool exists = bone >= 0 && static_cast<std::uint32_t>(bone) < nb;
+                if (exists) named[static_cast<std::size_t>(named_count++)] = static_cast<std::uint16_t>(bone);
+                if (!exists || !std::isfinite(w) || w < 0.0f) {
                     ++skipped_weights;
                     continue;
                 }
@@ -274,6 +280,10 @@ MeshFile parse_mesh(std::span<const std::byte> data, std::string_view label) {
             float sum = v.weights.x + v.weights.y + v.weights.z + v.weights.w;
             if (sum > 1e-6f) {
                 v.weights /= sum;
+            } else if (named_count > 0) {
+                v.bones = named;
+                v.weights = glm::vec4(0.0f);
+                for (glm::length_t k = 0; k < named_count; ++k) v.weights[k] = 1.0f / static_cast<float>(named_count);
             } else {
                 v.bones = {};
                 v.weights = {1.0f, 0.0f, 0.0f, 0.0f};

@@ -3,6 +3,7 @@
 ## Unreleased
 - Characters whose S3D models appear only in the zone’s assets list can now load those models.
 - In Modern and Gamepad, the minimap now stays on your zone while you browse another zone's map. Your trail, markers and click-to-walk still work on the minimap.
+- Dark Dragon and five other sets of Hero's Forge arm armor no longer draw a tall blade behind the head on human women.
 - Direct3D 12 and OpenGL now show 3D item and Marketplace previews. Alt + right-click equipment to try it on. In Inventory, choose **Dye** to see colours on your character before saving.
 - Search retained chat across tabs and windows in Modern and Gamepad. Pick a match to read it in context, step between matches, or return to live chat. Hide the search button for a character in the Chat Window Manager's chat-wide settings. If the original channel or recipient changes after a jump, the draft stays unsent.
 - See 0.8.0-beta below for the current candidate's changes.
