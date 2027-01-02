@@ -3,6 +3,7 @@
 ## Unreleased
 - In **Chat Window Manager → Windows**, change the message font, timestamps and highlighting for every tab in one window. Modern also has scrollbar, scale, opacity, collapse and reset controls. Gamepad chat now uses the chosen fonts and unread highlights.
 - Characters whose S3D models appear only in the zone’s assets list can now load those models.
+- Armor with a Hero's Forge ornament keeps the ornament's look on your own character when you put the piece back on or the server sends it again. It could turn plain, and stay so, after a login, though other players saw the ornament. Armor with a Hero's Forge look of its own also keeps it where the server gives a set's short number.
 - In Modern and Gamepad, the minimap now stays on your zone while you browse another zone's map. Your trail, markers and click-to-walk still work on the minimap.
 - Direct3D 12 and OpenGL now show 3D item and Marketplace previews. Alt + right-click equipment to try it on. In Inventory, choose **Dye** to see colours on your character before saving.
 - Search retained chat across tabs and windows in Modern and Gamepad. Pick a match to read it in context, step between matches, or return to live chat. Hide the search button for a character in the Chat Window Manager's chat-wide settings. If the original channel or recipient changes after a jump, the draft stays unsent.
